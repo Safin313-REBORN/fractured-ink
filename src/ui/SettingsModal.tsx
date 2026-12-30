@@ -184,6 +184,32 @@ export const SettingsModal: React.FC = () => {
           </button>
         </div>
 
+        {/* Volumetric Fog Quality */}
+        <div style={rowStyle}>
+          <div>
+            <div style={{ fontSize: '0.84rem', fontWeight: 600 }}>Volumetric Fog Quality</div>
+            <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: '#94a3b8' }}>Height-based mist, god rays &amp; lantern halos</div>
+          </div>
+          <button
+            onClick={() => {
+              const next = settings.volumetricFog === 'high' ? 'medium' : settings.volumetricFog === 'medium' ? 'off' : 'high';
+              updateSettings({ volumetricFog: next });
+            }}
+            className="font-mono-tech"
+            style={{
+              cursor: 'pointer',
+              padding: '6px 12px',
+              borderRadius: '4px',
+              border: `1px solid ${settings.volumetricFog === 'off' ? '#475569' : settings.volumetricFog === 'medium' ? '#f5b942' : '#34d399'}`,
+              background: settings.volumetricFog === 'off' ? 'rgba(30,41,59,0.6)' : settings.volumetricFog === 'medium' ? 'rgba(245,185,66,0.2)' : 'rgba(16,185,129,0.2)',
+              color: settings.volumetricFog === 'off' ? '#94a3b8' : settings.volumetricFog === 'medium' ? '#fef3c7' : '#d1fae5',
+              fontSize: '0.68rem',
+            }}
+          >
+            {settings.volumetricFog.toUpperCase()}
+          </button>
+        </div>
+
         {/* Skip Tutorial Toggle */}
         <div style={rowStyle}>
           <div>

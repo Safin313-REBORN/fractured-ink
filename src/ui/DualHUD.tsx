@@ -69,8 +69,10 @@ export const DualHUD: React.FC = () => {
   const togglePause = usePhaseShiftStore((s) => s.togglePause);
   const toggleSkipTutorial = usePhaseShiftStore((s) => s.toggleSkipTutorial);
   const cycleWeatherMode = usePhaseShiftStore((s) => s.cycleWeatherMode);
+  const cycleVolumetricFog = usePhaseShiftStore((s) => s.cycleVolumetricFog);
   const skipTutorial = usePhaseShiftStore((s) => s.settings.skipTutorial);
   const weather = usePhaseShiftStore((s) => s.settings.weather);
+  const volumetricFog = usePhaseShiftStore((s) => s.settings.volumetricFog);
   const setFailed = usePhaseShiftStore((s) => s.setFailed);
 
   const isSci = reality === 'SCIFI';
@@ -424,6 +426,9 @@ export const DualHUD: React.FC = () => {
               </button>
               <button onClick={cycleWeatherMode} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: weather === 'off' ? 'rgba(15,23,42,0.8)' : 'rgba(8,48,68,0.68)', border: `1px solid ${weather === 'off' ? '#475569' : weather === 'light' ? '#f5b942' : '#22d3ee'}`, color: weather === 'off' ? '#94a3b8' : '#e0f9ff', fontSize: '0.74rem' }}>
                 Weather: {weather.toUpperCase()}
+              </button>
+              <button onClick={cycleVolumetricFog} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: volumetricFog === 'off' ? 'rgba(15,23,42,0.8)' : 'rgba(10,44,34,0.68)', border: `1px solid ${volumetricFog === 'off' ? '#475569' : volumetricFog === 'medium' ? '#f5b942' : '#34d399'}`, color: volumetricFog === 'off' ? '#94a3b8' : volumetricFog === 'medium' ? '#fef3c7' : '#d1fae5', fontSize: '0.74rem' }}>
+                Volumetric Fog: {volumetricFog.toUpperCase()}
               </button>
               <button onClick={toggleSettings} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: 'rgba(15,23,42,0.8)', border: '1px solid #475569', color: '#e2e8f0', fontSize: '0.74rem' }}><Settings size={14} /> Settings</button>
               <button onClick={() => setScreen('hub', 'campaign')} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: 'rgba(15,23,42,0.8)', border: '1px solid #475569', color: '#fde68a', fontSize: '0.74rem' }}><Compass size={14} /> 55-Chapter Hub</button>

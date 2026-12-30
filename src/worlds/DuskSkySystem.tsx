@@ -17,6 +17,7 @@ const DUSK_VERT = `
 const DUSK_FRAG = `
   uniform float uSciFiMix;
   uniform float uTime;
+  uniform vec3 uFogColor;
   varying vec3 vDir;
 
   void main() {
@@ -53,45 +54,78 @@ const DUSK_FRAG = `
     col += mix(vec3(0.95, 0.52, 0.34), vec3(0.36, 0.28, 0.48), smoothstep(0.06, 0.34, h))
            * smoothstep(0.25, 0.85, wave) * bandMask * 0.18;
 
-    // Subtle deep dusk ground skirt matching fogExp2 (#382840) so distant asphalt & hills dissolve seamlessly!
-    col = mix(vec3(0.220, 0.157, 0.251), col, smoothstep(-0.04, 0.10, h));
+    // Subtle deep dusk ground skirt matching live fogExp2 tint so distant asphalt & hills dissolve seamlessly!
+    col = mix(uFogColor, col, smoothstep(-0.04, 0.10, h));
 
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
+const _fogFan = new THREE.Color('#281f3a');
+const _fogSci = new THREE.Color('#1d1c34');
+const _fogSync = new THREE.Color('#241e33');
+const _fogTarget = new THREE.Color('#241e33');
+
 /**
  * Realistic Dusk (Twilight) Sky Dome, Early Evening Stars, Warm Backlit Drifting Clouds,
- * Sci-Fi Crescent Moon & Orbital Ring, and Exponential Twilight Distance Fog (#241e33).
+ * Sci-Fi Crescent Moon & Orbital Ring, and reality/quality-synced Exponential Twilight Fog.
  */
 export const DuskSkySystem: React.FC = () => {
   const reality = usePhaseShiftStore((s) => s.reality);
+  const volumetricFog = usePhaseShiftStore((s) => s.settings.volumetricFog);
   const isSciFi = reality === 'SCIFI';
 
+  const fogRef = useRef<THREE.FogExp2>(null);
+  const bgRef = useRef<THREE.Color>(null);
   const uniforms = useMemo(
     () => ({
       uSciFiMix: { value: 0.4 },
       uTime: { value: 0 },
+      uFogColor: { value: new THREE.Color('#241e33') },
     }),
     []
   );
 
   const mixRef = useRef(0.4);
+  const fogColorRef = useRef(new THREE.Color('#241e33'));
+  const fogDensityRef = useRef(0.022);
 
   useFrame((_, rawDt) => {
     const dt = Math.min(0.05, rawDt);
-    const cur = usePhaseShiftStore.getState().reality;
-    const target = cur === 'SCIFI' ? 1.0 : cur === 'SYNC' ? 0.45 : 0.0;
-    mixRef.current += (target - mixRef.current) * (1 - Math.exp(-5.5 * dt));
+    const store = usePhaseShiftStore.getState();
+    const cur = store.reality;
+    const vol = store.settings.volumetricFog;
+
+    const targetMix = cur === 'SCIFI' ? 1.0 : cur === 'SYNC' ? 0.45 : 0.0;
+    const lerpK = 1 - Math.exp(-5.5 * dt);
+    mixRef.current += (targetMix - mixRef.current) * lerpK;
     uniforms.uSciFiMix.value = mixRef.current;
     uniforms.uTime.value = physicsState.time;
+
+    _fogTarget.copy(cur === 'SCIFI' ? _fogSci : cur === 'SYNC' ? _fogSync : _fogFan);
+    fogColorRef.current.lerp(_fogTarget, lerpK);
+    uniforms.uFogColor.value.copy(fogColorRef.current);
+
+    const targetDensity = vol === 'high' ? 0.022 : vol === 'medium' ? 0.015 : 0.006;
+    fogDensityRef.current += (targetDensity - fogDensityRef.current) * lerpK;
+
+    if (fogRef.current) {
+      fogRef.current.color.copy(fogColorRef.current);
+      fogRef.current.density = fogDensityRef.current;
+    }
+    if (bgRef.current) {
+      bgRef.current.copy(fogColorRef.current);
+    }
   });
+
+  const initDensity = volumetricFog === 'high' ? 0.022 : volumetricFog === 'medium' ? 0.015 : 0.006;
+  const initColor = reality === 'SCIFI' ? '#1d1c34' : reality === 'SYNC' ? '#241e33' : '#281f3a';
 
   return (
     <group>
-      {/* Matching Exponential Twilight Distance Fog (seamless distant horizon fade!) */}
-      <color attach="background" args={['#382840']} />
-      <fogExp2 attach="fog" args={['#382840', 0.022]} />
+      {/* Reality & Volumetric-Quality Synced Exponential Twilight Distance Fog */}
+      <color ref={bgRef} attach="background" args={[initColor]} />
+      <fogExp2 ref={fogRef} attach="fog" args={[initColor, initDensity]} />
 
       {/* Custom GLSL Dusk Sky Dome */}
       <mesh>

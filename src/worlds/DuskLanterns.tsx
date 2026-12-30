@@ -22,6 +22,36 @@ const POOL_SIZE = 6;
 const _tmpWarm = new THREE.Color('#ff9436');
 const _tmpAmber = new THREE.Color('#ffb259');
 
+const CONE_VERT = `
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNormal;
+  void main() {
+    vUv = uv;
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const CONE_FRAG = `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNormal;
+  void main() {
+    vec3 viewDir = normalize(cameraPosition - vWorldPos);
+    float fresnel = pow(abs(dot(viewDir, normalize(vWorldNormal))), 2.1);
+    float vFade = smoothstep(0.0, 0.36, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+    float camFade = smoothstep(1.2, 3.6, distance(cameraPosition, vWorldPos));
+    float alpha = fresnel * vFade * camFade * uOpacity;
+    if (alpha < 0.002) discard;
+    gl_FragColor = vec4(uColor, alpha);
+  }
+`;
+
 /** Compute organic candle-like flicker in [0.94, 1.06] (±6% smooth layered sine wave) */
 function candleFlicker(t: number, phase: number): number {
   return (
@@ -40,6 +70,7 @@ function candleFlicker(t: number, phase: number): number {
  */
 export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }) => {
   const reality = usePhaseShiftStore((s) => s.reality);
+  const volumetricFog = usePhaseShiftStore((s) => s.settings.volumetricFog);
   const isFan = reality === 'FANTASY';
 
   const barkTex = usePBRMaterialSet('fantasyBark', 1, 2);
@@ -49,9 +80,14 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
 
   const bulbMatsRef = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const spriteRefs = useRef<(THREE.Sprite | null)[]>([]);
+  const coneMatsRef = useRef<(THREE.ShaderMaterial | null)[]>([]);
+  const cyanHaloMatsRef = useRef<(THREE.ShaderMaterial | null)[]>([]);
   const skyGroupRef = useRef<THREE.Group>(null);
   const poolRefs = useRef<(THREE.PointLight | null)[]>([]);
   const motesRef = useRef<THREE.Points>(null);
+
+  const warmConeGeo = useMemo(() => new THREE.CylinderGeometry(0.14, 1.35, 2.25, 16, 1, true), []);
+  const cyanHaloGeo = useMemo(() => new THREE.CylinderGeometry(0.12, 0.72, 0.95, 14, 1, true), []);
 
   // Curved iron swan-neck bracket geometry shared across Fantasy post lanterns
   const armCurveGeo = useMemo(() => {
@@ -137,8 +173,10 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
     return () => {
       armCurveGeo.dispose();
       motesGeo.dispose();
+      warmConeGeo.dispose();
+      cyanHaloGeo.dispose();
     };
-  }, [armCurveGeo, motesGeo]);
+  }, [armCurveGeo, motesGeo, warmConeGeo, cyanHaloGeo]);
 
   // Scratch array for sorting nearest active lanterns without allocating every frame
   const rankedRef = useRef<{ idx: number; distSq: number }[]>([]);
@@ -149,6 +187,8 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
     const py = physicsState.pos.y;
     const pz = physicsState.pos.z;
     const curReality = usePhaseShiftStore.getState().reality;
+    const curVol = usePhaseShiftStore.getState().settings.volumetricFog;
+    const volScale = curVol === 'high' ? 1.0 : curVol === 'medium' ? 0.72 : 0.0;
 
     // 1. Update bulb emissive & additive glow sprite flicker + gather nearest lanterns
     const ranked = rankedRef.current;
@@ -168,6 +208,15 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
         const baseScale = l.variant === 'sky' ? 1.85 : l.variant === 'post' ? 2.15 : 1.75;
         const sc = baseScale * (0.94 + (fl - 1.0) * 1.4);
         sp.scale.set(sc, sc, 1);
+      }
+      const cm = coneMatsRef.current[i];
+      if (cm) {
+        const baseCone = l.variant === 'post' ? 0.16 : 0.11;
+        cm.uniforms.uOpacity.value = baseCone * fl * volScale;
+      }
+      const ch = cyanHaloMatsRef.current[i];
+      if (ch) {
+        ch.uniforms.uOpacity.value = 0.13 * (0.95 + Math.sin(t * 2.4 + l.phase) * 0.05) * volScale;
       }
 
       if (active && l.variant !== 'sky') {
@@ -367,6 +416,54 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
                 blending={THREE.AdditiveBlending}
               />
             </sprite>
+
+            {/* Volumetric Warm Amber Downward Scatter Cone (synced to candle flicker!) */}
+            {volumetricFog !== 'off' && (
+              <mesh
+                geometry={warmConeGeo}
+                position={[bulbOffX, l.bulbY - l.y - 1.02, 0]}
+                scale={l.variant === 'post' ? [1.0, 1.0, 1.0] : [0.72, 0.56, 0.72]}
+                renderOrder={3}
+              >
+                <shaderMaterial
+                  ref={(el) => { coneMatsRef.current[i] = el; }}
+                  vertexShader={CONE_VERT}
+                  fragmentShader={CONE_FRAG}
+                  uniforms={{
+                    uColor: { value: new THREE.Color('#ff9436') },
+                    uOpacity: { value: l.variant === 'post' ? 0.16 : 0.11 },
+                  }}
+                  transparent
+                  depthWrite={false}
+                  side={THREE.DoubleSide}
+                  blending={THREE.AdditiveBlending}
+                />
+              </mesh>
+            )}
+
+            {/* Subtle Cyan Top-Hood Volumetric Scatter Halo on Sci-Fi Streetlamps */}
+            {!isFan && volumetricFog !== 'off' && (
+              <mesh
+                geometry={cyanHaloGeo}
+                position={[0.28, 2.74, 0]}
+                rotation={[Math.PI, 0, 0]}
+                renderOrder={3}
+              >
+                <shaderMaterial
+                  ref={(el) => { cyanHaloMatsRef.current[i] = el; }}
+                  vertexShader={CONE_VERT}
+                  fragmentShader={CONE_FRAG}
+                  uniforms={{
+                    uColor: { value: new THREE.Color('#00e5ff') },
+                    uOpacity: { value: 0.13 },
+                  }}
+                  transparent
+                  depthWrite={false}
+                  side={THREE.DoubleSide}
+                  blending={THREE.AdditiveBlending}
+                />
+              </mesh>
+            )}
           </group>
         );
       })}

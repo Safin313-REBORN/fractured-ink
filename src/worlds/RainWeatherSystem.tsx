@@ -219,7 +219,7 @@ export const RainWeatherSystem: React.FC<{ platforms: PlatformBox[] }> = ({ plat
       }
       splashes.age[i] = a;
       const r = 0.04 + a * 0.24;
-      _dummy.position.set(splashes.x[i], floorY + 0.025, splashes.z[i]);
+      _dummy.position.set(splashes.x[i], floorY + 0.038, splashes.z[i]);
       _dummy.rotation.set(-Math.PI / 2, 0, 0);
       _dummy.scale.set(r, r, 1);
       _dummy.updateMatrix();

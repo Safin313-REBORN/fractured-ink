@@ -8,6 +8,7 @@ export type Reality = 'SCIFI' | 'FANTASY' | 'SYNC';
 export type CameraMode = 'thirdperson' | 'firstperson';
 export type ScreenMode = 'title' | 'hub' | 'play';
 export type WeatherMode = 'on' | 'light' | 'off';
+export type VolumetricFogMode = 'high' | 'medium' | 'off';
 export type PlayableChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 8 | 44;
 export type SpeakerId = 'rayan' | 'maya' | 'archivist';
 
@@ -33,6 +34,7 @@ export interface GameSettings {
   screenShake: boolean;
   skipTutorial: boolean;
   weather: WeatherMode;
+  volumetricFog: VolumetricFogMode;
 }
 
 export interface BossHUD {
@@ -63,6 +65,7 @@ function loadSettings(): GameSettings {
     screenShake: true,
     skipTutorial: false,
     weather: 'on',
+    volumetricFog: 'high',
   };
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
@@ -189,6 +192,7 @@ interface PhaseShiftStore {
   setTutorialSlowMo: (active: boolean) => void;
   toggleSkipTutorial: () => void;
   cycleWeatherMode: () => void;
+  cycleVolumetricFog: () => void;
   cycleCameraMode: () => void;
   setCameraMode: (m: CameraMode) => void;
   setPointerLocked: (locked: boolean) => void;
@@ -497,6 +501,20 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
     const next = order[(order.indexOf(cur) + 1) % order.length];
     get().updateSettings({ weather: next });
     get().showToast(next === 'on' ? 'WEATHER → RAIN ON' : next === 'light' ? 'WEATHER → LIGHT DRIZZLE' : 'WEATHER → RAIN OFF');
+  },
+
+  cycleVolumetricFog: () => {
+    const order: VolumetricFogMode[] = ['high', 'medium', 'off'];
+    const cur = get().settings.volumetricFog;
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    get().updateSettings({ volumetricFog: next });
+    get().showToast(
+      next === 'high'
+        ? 'VOLUMETRIC FOG → HIGH'
+        : next === 'medium'
+          ? 'VOLUMETRIC FOG → MEDIUM'
+          : 'VOLUMETRIC FOG → OFF'
+    );
   },
 
   cycleCameraMode: () => {

@@ -26,6 +26,7 @@ import { FantasyWorld, sampleValleyHeight } from './worlds/FantasyWorld';
 import { RainWeatherSystem } from './worlds/RainWeatherSystem';
 import { SciFiWorld } from './worlds/SciFiWorld';
 import { TutorialPrompts3D } from './worlds/TutorialPrompts3D';
+import { VolumetricAtmosphere } from './worlds/VolumetricAtmosphere';
 import { WetPuddleReflectors } from './worlds/WetPuddleReflectors';
 
 /**
@@ -50,6 +51,7 @@ const SceneContent: React.FC = () => {
       <SciFiWorld key={`scifi-${runId}`} platforms={platforms} />
       <FantasyWorld key={`fan-${runId}`} platforms={platforms} />
       <DuskLanterns key={`lanterns-${runId}`} platforms={platforms} />
+      <VolumetricAtmosphere key={`vol-${runId}`} platforms={platforms} />
       <FallingLeavesSystem key={`leaves-${runId}`} sampleValleyHeight={sampleValleyHeight} />
       <WetPuddleReflectors key={`wet-${runId}`} platforms={platforms} />
       <RainWeatherSystem key={`rain-${runId}`} platforms={platforms} />

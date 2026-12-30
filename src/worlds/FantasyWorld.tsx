@@ -397,14 +397,6 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
           <OrganicTree key={i} position={[t.x, t.y, t.z]} height={t.h} seed={t.seed} />
         ))}
 
-        {/* Soft dappled sunlight shafts */}
-        {[4, 16, 28, 40].map((gx, i) => (
-          <mesh key={i} position={[gx, 7.5, -5.5]} rotation={[0, 0, -0.34]}>
-            <cylinderGeometry args={[1.4, 5.2, 28, 14, 1, true]} />
-            <meshBasicMaterial color="#fde68a" transparent opacity={0.022} depthWrite={false} side={THREE.DoubleSide} />
-          </mesh>
-        ))}
-
         {/* Sculpted rolling forest floor with 4-map PBR (anisotropy=16, aoMap channel 0) */}
         <mesh geometry={terrainGeo} receiveShadow>
           <meshStandardMaterial
