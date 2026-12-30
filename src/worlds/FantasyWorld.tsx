@@ -342,7 +342,9 @@ const FantasyGroundScatter: React.FC<{ platforms: PlatformBox[] }> = ({ platform
           aoMap={rockTex.aoMap}
           aoMapIntensity={0.85}
           color="#6c7d73"
-          roughness={0.94}
+          roughness={0.96}
+          metalness={0.0}
+          envMapIntensity={0.35}
         />
       </instancedMesh>
       <instancedMesh ref={fernRef} args={[undefined, undefined, 140]} castShadow receiveShadow>
@@ -562,23 +564,6 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
             <Cloud position={[26, 20, -44]} speed={0.12} opacity={0.58} segments={10} bounds={[20, 4, 9]} volume={9} color="#fbd5a8" />
             <Cloud position={[54, 16, -34]} speed={0.16} opacity={0.55} segments={8} bounds={[14, 3.2, 7]} volume={7} color="#d1fae5" />
           </Clouds>
-          <ambientLight intensity={0.48} color="#b7e4d3" />
-          <hemisphereLight args={['#fde68a', '#064e3b', 1.25]} />
-          <directionalLight
-            position={[22, 28, 16]}
-            intensity={2.35}
-            color="#fef3c7"
-            castShadow
-            shadow-mapSize={[2048, 2048]}
-            shadow-bias={-0.0004}
-            shadow-camera-left={-35}
-            shadow-camera-right={35}
-            shadow-camera-top={25}
-            shadow-camera-bottom={-25}
-            shadow-camera-near={1}
-            shadow-camera-far={95}
-          />
-          <directionalLight position={[-18, 10, -12]} intensity={1.0} color="#34d399" />
         </>
       )}
 

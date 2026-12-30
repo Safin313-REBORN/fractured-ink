@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { Environment, Lightformer, useProgress } from '@react-three/drei';
+import { SoftShadows, useProgress } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import * as THREE from 'three';
@@ -17,47 +17,19 @@ import { LoreCodex } from './ui/LoreCodex';
 import { SettingsModal } from './ui/SettingsModal';
 import { TitleScreen } from './ui/TitleScreen';
 import { TutorialHUD } from './ui/TutorialHUD';
+import { CinematicLightingRig } from './worlds/CinematicLightingRig';
 import { DualLayerSync } from './worlds/DualLayerSync';
 import { FantasyWorld } from './worlds/FantasyWorld';
 import { SciFiWorld } from './worlds/SciFiWorld';
 import { TutorialPrompts3D } from './worlds/TutorialPrompts3D';
 
 /**
- * 100% local GPU-PMREM HDRI Environment lighting (zero external CDN requests!).
- * Matches metallic cyberpunk chrome reflections (SCIFI) and warm golden forest canopy (FANTASY).
- */
-const EnvironmentLightRig: React.FC = () => {
-  const reality = usePhaseShiftStore((s) => s.reality);
-  const isFantasy = reality === 'FANTASY';
-
-  return (
-    <Environment key={isFantasy ? 'env-fantasy' : 'env-scifi'} resolution={128} frames={1}>
-      {isFantasy ? (
-        <>
-          <Lightformer form="ring" intensity={2.2} position={[0, 12, 0]} rotation={[Math.PI / 2, 0, 0]} scale={24} color="#fde68a" />
-          <Lightformer form="rect" intensity={1.8} position={[-10, 6, 8]} rotation={[0, Math.PI / 3, 0]} scale={[14, 10, 1]} color="#34d399" />
-          <Lightformer form="rect" intensity={1.6} position={[10, 4, -6]} rotation={[0, -Math.PI / 2.2, 0]} scale={[16, 8, 1]} color="#fbbf24" />
-          <Lightformer form="rect" intensity={0.8} position={[0, -6, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[30, 30, 1]} color="#064e3b" />
-        </>
-      ) : (
-        <>
-          <Lightformer form="rect" intensity={2.8} position={[0, 10, 4]} rotation={[Math.PI / 2, 0, 0]} scale={[20, 4, 1]} color="#bae6fd" />
-          <Lightformer form="rect" intensity={2.2} position={[-12, 4, 6]} rotation={[0, Math.PI / 2.5, 0]} scale={[12, 6, 1]} color="#22d3ee" />
-          <Lightformer form="rect" intensity={1.8} position={[12, 6, -4]} rotation={[0, -Math.PI / 2.5, 0]} scale={[14, 6, 1]} color="#f59e0b" />
-          <Lightformer form="ring" intensity={1.2} position={[0, 14, -8]} rotation={[Math.PI / 2, 0, 0]} scale={16} color="#0ea5e9" />
-          <Lightformer form="rect" intensity={0.65} position={[0, -6, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[30, 30, 1]} color="#0f2942" />
-        </>
-      )}
-    </Environment>
-  );
-};
-
-/**
- * Isolated 3D Scene subtree — ONLY subscribes to `runId` & `highQuality` so 18Hz HUD updates
- * NEVER trigger React re-renders inside the 60 FPS WebGL Canvas!
+ * Isolated 3D Scene subtree — ONLY subscribes to `runId`, `shadows`, & `highQuality`
+ * so 18Hz HUD updates NEVER trigger React re-renders inside the 60 FPS WebGL Canvas!
  */
 const SceneContent: React.FC = () => {
   const runId = usePhaseShiftStore((s) => s.runId);
+  const shadows = usePhaseShiftStore((s) => s.settings.shadows);
   const highQuality = usePhaseShiftStore((s) => s.settings.highQuality);
   const platforms = useMemo(() => {
     void runId;
@@ -66,7 +38,8 @@ const SceneContent: React.FC = () => {
 
   return (
     <>
-      <EnvironmentLightRig />
+      {shadows && highQuality && <SoftShadows size={18} samples={16} focus={0.6} />}
+      <CinematicLightingRig />
       <DualLayerSync platforms={platforms} />
       <SciFiWorld key={`scifi-${runId}`} platforms={platforms} />
       <FantasyWorld key={`fan-${runId}`} platforms={platforms} />
@@ -76,7 +49,7 @@ const SceneContent: React.FC = () => {
       <TutorialPrompts3D />
       {highQuality && (
         <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur luminanceThreshold={1.1} intensity={0.55} radius={0.62} />
+          <Bloom mipmapBlur luminanceThreshold={1.12} intensity={0.52} radius={0.6} />
         </EffectComposer>
       )}
     </>
@@ -157,7 +130,7 @@ export const App: React.FC = () => {
           gl={{
             antialias: true,
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.1,
+            toneMappingExposure: 1.08,
           }}
           camera={{ fov: 50, near: 0.1, far: 360, position: [2, 5.2, 13.0] }}
         >

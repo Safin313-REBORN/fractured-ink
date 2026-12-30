@@ -169,12 +169,12 @@ export function applyRayanCyberpunkPBR(root: THREE.Object3D) {
       mat.metalness = 0.92;
       mat.roughness = 0.12;
     } else {
-      // Tactical dark slate carbon-fiber armor bright enough to read cleanly against night skyline
-      mat.color.set('#647d99');
+      // Tactical dark slate carbon-fiber armor so moonlight + rim glints read sharply without cyan wash
+      mat.color.set('#46586e');
       mat.emissive.set('#0891b2');
-      mat.emissiveIntensity = 0.24;
-      mat.metalness = 0.56;
-      mat.roughness = 0.36;
+      mat.emissiveIntensity = 0.08;
+      mat.metalness = 0.58;
+      mat.roughness = 0.38;
     }
     mat.needsUpdate = true;
   });

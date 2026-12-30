@@ -25,9 +25,9 @@ const SCIFI_SKY_FRAG = `
   varying vec3 vWorldDir;
   void main() {
     float h = clamp(vWorldDir.y, -0.2, 1.0);
-    vec3 zenith = vec3(0.015, 0.032, 0.075);
-    vec3 mid = vec3(0.032, 0.082, 0.155);
-    vec3 horizonGlow = vec3(0.045, 0.22, 0.30);
+    vec3 zenith = vec3(0.01, 0.022, 0.055);
+    vec3 mid = vec3(0.02, 0.055, 0.11);
+    vec3 horizonGlow = vec3(0.028, 0.115, 0.185);
     vec3 col = mix(horizonGlow, mid, smoothstep(-0.04, 0.28, h));
     col = mix(col, zenith, smoothstep(0.24, 0.9, h));
     // Subtle stratified night cloud bands catching distant city cyan light
@@ -434,7 +434,6 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
   const chapter = usePhaseShiftStore((s) => s.chapter);
   const isActive = reality === 'SCIFI' || reality === 'SYNC';
   const asphaltTex = usePBRMaterialSet('scifiAsphalt', 28, 20);
-  const lightningRef = useRef<THREE.DirectionalLight>(null);
 
   const rainRef = useRef<THREE.Points>(null);
   const rainGeo = useMemo(() => {
@@ -460,10 +459,6 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
       }
       attr.needsUpdate = true;
     }
-    if (lightningRef.current && isActive) {
-      const cycle = physicsState.time % 11.5;
-      lightningRef.current.intensity = cycle > 11.15 && cycle < 11.3 ? 3.2 : 0.0;
-    }
   });
 
   const scifiPlatforms = platforms.filter((p) => p.layer === 'scifi-only');
@@ -476,24 +471,6 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
           <color attach="background" args={['#060e1d']} />
           <fog attach="fog" args={['#060e1d', 20, 74]} />
           <SciFiNightSky />
-          <ambientLight intensity={0.58} color="#94d8f0" />
-          <hemisphereLight args={['#38bdf8', '#142236', 1.1]} />
-          <directionalLight
-            position={[14, 26, 16]}
-            intensity={2.1}
-            color="#e0f9ff"
-            castShadow
-            shadow-mapSize={[2048, 2048]}
-            shadow-bias={-0.0004}
-            shadow-camera-left={-35}
-            shadow-camera-right={35}
-            shadow-camera-top={25}
-            shadow-camera-bottom={-25}
-            shadow-camera-near={1}
-            shadow-camera-far={95}
-          />
-          <directionalLight position={[-15, 8, -10]} intensity={1.05} color="#06b6d4" />
-          <directionalLight ref={lightningRef} position={[4, 24, -18]} intensity={0} color="#e0f2fe" />
         </>
       )}
 

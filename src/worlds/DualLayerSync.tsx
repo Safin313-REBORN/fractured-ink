@@ -203,7 +203,8 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
         shadowDiscRef.current.visible = true;
         shadowDiscRef.current.position.set(s.pos.x, floorY + 0.06, s.pos.z);
         shadowDiscRef.current.scale.set(sc, sc, sc);
-        (shadowDiscRef.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0.22, 0.78 - h * 0.08);
+        // Subtle grounding AO so the real elongated PCSS directional shadow stands out clearly!
+        (shadowDiscRef.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.28 - h * 0.04);
       } else {
         shadowDiscRef.current.visible = false;
       }
@@ -452,10 +453,10 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
 
       <CollectiblesLayer />
 
-      {/* Ground Contact Shadow Disc */}
+      {/* Subtle Foot Contact Grounding AO Disc */}
       <mesh ref={shadowDiscRef} visible={false} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5}>
-        <circleGeometry args={[0.72, 24]} />
-        <meshBasicMaterial color="#010306" transparent opacity={0.78} depthWrite={false} />
+        <circleGeometry args={[0.56, 24]} />
+        <meshBasicMaterial color="#010306" transparent opacity={0.28} depthWrite={false} />
       </mesh>
 
       {/* Landing Impact Water / Petal Ripple */}
