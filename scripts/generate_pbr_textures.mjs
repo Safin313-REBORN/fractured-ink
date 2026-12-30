@@ -453,4 +453,26 @@ const S = 512;
   writePNG('cloud_puff.png', CS, CS, out, true);
 }
 
+// 9. SEAMLESS PUDDLE MASK & ROUGHNESS MAP (512x512 — mirror pools vs damp stone/steel)
+{
+  const mask = new Uint8Array(S * S * 4);
+  const rough = new Uint8Array(S * S * 4);
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const n1 = fbm(u, v, 3, 4, 613);
+      const n2 = fbm(u, v, 8, 3, 641);
+      const pool = clamp((n1 * 0.78 + n2 * 0.22 - 0.44) * 5.2);
+      const soft = smooth(pool);
+      // Mask: 1 inside water pool, 0 on dry/damp surrounding deck
+      setGray(mask, S, x, y, soft);
+      // Roughness: 0.05 mirror water inside pool, 0.46 damp sheen outside
+      setGray(rough, S, x, y, lerp(0.46 + n2 * 0.09, 0.05 + n2 * 0.04, soft));
+    }
+  }
+  writePNG('puddle_mask.png', S, S, mask);
+  writePNG('puddle_roughness.png', S, S, rough);
+}
+
 console.log('Generated all tileable PBR PNG textures in', OUT_DIR);

@@ -7,6 +7,7 @@ import { physicsState, registerLevel3D } from './PhysicsState';
 export type Reality = 'SCIFI' | 'FANTASY' | 'SYNC';
 export type CameraMode = 'thirdperson' | 'firstperson';
 export type ScreenMode = 'title' | 'hub' | 'play';
+export type WeatherMode = 'on' | 'light' | 'off';
 export type PlayableChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 8 | 44;
 export type SpeakerId = 'rayan' | 'maya' | 'archivist';
 
@@ -31,6 +32,7 @@ export interface GameSettings {
   highQuality: boolean;
   screenShake: boolean;
   skipTutorial: boolean;
+  weather: WeatherMode;
 }
 
 export interface BossHUD {
@@ -60,6 +62,7 @@ function loadSettings(): GameSettings {
     highQuality: true,
     screenShake: true,
     skipTutorial: false,
+    weather: 'on',
   };
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
@@ -185,6 +188,7 @@ interface PhaseShiftStore {
   completeTutorialStep: (stepId: string) => void;
   setTutorialSlowMo: (active: boolean) => void;
   toggleSkipTutorial: () => void;
+  cycleWeatherMode: () => void;
   cycleCameraMode: () => void;
   setCameraMode: (m: CameraMode) => void;
   setPointerLocked: (locked: boolean) => void;
@@ -485,6 +489,14 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
     if (nextSkip) physicsState.tutorialSlowMoTimer = 0;
     get().updateSettings({ skipTutorial: nextSkip });
     get().showToast(nextSkip ? 'TUTORIAL HIDDEN' : 'TUTORIAL ENABLED');
+  },
+
+  cycleWeatherMode: () => {
+    const order: WeatherMode[] = ['on', 'light', 'off'];
+    const cur = get().settings.weather;
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    get().updateSettings({ weather: next });
+    get().showToast(next === 'on' ? 'WEATHER → RAIN ON' : next === 'light' ? 'WEATHER → LIGHT DRIZZLE' : 'WEATHER → RAIN OFF');
   },
 
   cycleCameraMode: () => {

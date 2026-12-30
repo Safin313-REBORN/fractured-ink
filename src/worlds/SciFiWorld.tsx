@@ -374,34 +374,10 @@ const SciFiArchitecturalBackdrop: React.FC = () => {
 export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }) => {
   const reality = usePhaseShiftStore((s) => s.reality);
   const chapter = usePhaseShiftStore((s) => s.chapter);
+  const weather = usePhaseShiftStore((s) => s.settings.weather);
+  const isWet = weather !== 'off';
   const isActive = reality === 'SCIFI' || reality === 'SYNC';
   const asphaltTex = usePBRMaterialSet('scifiAsphalt', 28, 20);
-
-  const rainRef = useRef<THREE.Points>(null);
-  const rainGeo = useMemo(() => {
-    const count = 460;
-    const arr = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      arr[i * 3] = Math.random() * 68 - 10;
-      arr[i * 3 + 1] = Math.random() * 24 - 4;
-      arr[i * 3 + 2] = Math.random() * 22 - 11;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    return geo;
-  }, []);
-
-  useFrame((_, delta) => {
-    if (rainRef.current && isActive) {
-      const attr = rainGeo.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < attr.count; i++) {
-        let y = attr.getY(i) - delta * 18;
-        if (y < -4) y = 20;
-        attr.setY(i, y);
-      }
-      attr.needsUpdate = true;
-    }
-  });
 
   const scifiPlatforms = platforms.filter((p) => p.layer === 'scifi-only');
 
@@ -422,15 +398,12 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
             roughnessMap={asphaltTex.roughnessMap}
             aoMap={asphaltTex.aoMap}
             aoMapIntensity={0.85}
-            roughness={1.0}
-            metalness={0.35}
+            color={isWet ? '#b8c4d0' : '#ffffff'}
+            roughness={isWet ? 0.78 : 1.0}
+            metalness={isWet ? 0.45 : 0.35}
           />
         </mesh>
         <gridHelper args={[96, 40, '#0891b2', '#0c2338']} position={[22, -6.72, -8]} />
-
-        <points ref={rainRef} geometry={rainGeo}>
-          <pointsMaterial color="#67e8f9" size={0.09} transparent opacity={0.45} />
-        </points>
 
         <ArchivistMonolith position={[chapter === 1 ? 39 : 46, 2.5, -7.2]} />
       </group>
@@ -447,6 +420,8 @@ const SciFiPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ p,
   const pulseRef = useRef<THREE.Mesh>(null);
   // Hooks MUST stay unconditionally at top of component!
   const metalTex = usePBRMaterialSet('scifiMetal', p.size[0] / 3.2, p.size[2] / 3.2);
+  const weather = usePhaseShiftStore((s) => s.settings.weather);
+  const isWet = weather !== 'off';
   const edgeGeo = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(p.size[0], p.size[1], p.size[2])), [p.size]);
 
   useFrame(() => {
@@ -548,8 +523,9 @@ const SciFiPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ p,
           aoMap={metalTex.aoMap}
           metalnessMap={metalTex.metalnessMap}
           aoMapIntensity={0.85}
+          color={isWet ? '#bcc8d4' : '#ffffff'}
           metalness={0.92}
-          roughness={1.0}
+          roughness={isWet ? 0.74 : 1.0}
         />
       </mesh>
       <mesh position={[0, -p.size[1] * 0.5 - 0.14, 0]}>

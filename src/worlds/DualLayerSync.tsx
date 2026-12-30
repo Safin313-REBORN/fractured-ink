@@ -512,6 +512,8 @@ const SharedPlatformMesh: React.FC<{
 }> = ({ p, reality, isTrain, origamiTex, moltenTex }) => {
   const scifiMetalTex = usePBRMaterialSet('scifiMetal', p.size[0] / 3.2, p.size[2] / 3.2);
   const fantasyCobbleTex = usePBRMaterialSet('fantasyCobble', p.size[0] / 3.2, p.size[2] / 3.2);
+  const weather = usePhaseShiftStore((s) => s.settings.weather);
+  const isWet = weather !== 'off';
 
   return (
     <group position={p.pos}>
@@ -569,8 +571,9 @@ const SharedPlatformMesh: React.FC<{
               aoMap={reality === 'FANTASY' ? fantasyCobbleTex.aoMap : scifiMetalTex.aoMap}
               metalnessMap={reality === 'FANTASY' ? undefined : scifiMetalTex.metalnessMap}
               aoMapIntensity={0.85}
-              roughness={1.0}
-              metalness={reality === 'SCIFI' || reality === 'SYNC' ? 0.9 : 0.12}
+              color={isWet ? (reality === 'FANTASY' ? '#c2cec6' : '#bac6d2') : '#ffffff'}
+              roughness={isWet ? 0.72 : 1.0}
+              metalness={reality === 'SCIFI' || reality === 'SYNC' ? 0.9 : isWet ? 0.18 : 0.12}
             />
           </mesh>
           {/* Under-deck structural flange */}

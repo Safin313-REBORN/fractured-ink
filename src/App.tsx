@@ -23,8 +23,10 @@ import { DuskLanterns } from './worlds/DuskLanterns';
 import { DuskSkySystem } from './worlds/DuskSkySystem';
 import { FallingLeavesSystem } from './worlds/FallingLeavesSystem';
 import { FantasyWorld, sampleValleyHeight } from './worlds/FantasyWorld';
+import { RainWeatherSystem } from './worlds/RainWeatherSystem';
 import { SciFiWorld } from './worlds/SciFiWorld';
 import { TutorialPrompts3D } from './worlds/TutorialPrompts3D';
+import { WetPuddleReflectors } from './worlds/WetPuddleReflectors';
 
 /**
  * Isolated 3D Scene subtree — ONLY subscribes to `runId`, `shadows`, & `highQuality`
@@ -49,6 +51,8 @@ const SceneContent: React.FC = () => {
       <FantasyWorld key={`fan-${runId}`} platforms={platforms} />
       <DuskLanterns key={`lanterns-${runId}`} platforms={platforms} />
       <FallingLeavesSystem key={`leaves-${runId}`} sampleValleyHeight={sampleValleyHeight} />
+      <WetPuddleReflectors key={`wet-${runId}`} platforms={platforms} />
+      <RainWeatherSystem key={`rain-${runId}`} platforms={platforms} />
       <RayanController />
       <MayaController />
       <BossController key={`boss-${runId}`} />

@@ -68,7 +68,9 @@ export const DualHUD: React.FC = () => {
   const toggleSettings = usePhaseShiftStore((s) => s.toggleSettings);
   const togglePause = usePhaseShiftStore((s) => s.togglePause);
   const toggleSkipTutorial = usePhaseShiftStore((s) => s.toggleSkipTutorial);
+  const cycleWeatherMode = usePhaseShiftStore((s) => s.cycleWeatherMode);
   const skipTutorial = usePhaseShiftStore((s) => s.settings.skipTutorial);
+  const weather = usePhaseShiftStore((s) => s.settings.weather);
   const setFailed = usePhaseShiftStore((s) => s.setFailed);
 
   const isSci = reality === 'SCIFI';
@@ -419,6 +421,9 @@ export const DualHUD: React.FC = () => {
               <button onClick={() => launchChapter(chapter)} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: 'rgba(16,52,40,0.75)', border: '1px solid #34d399', color: '#d1fae5', fontSize: '0.74rem' }}><RotateCcw size={14} /> Restart Chapter</button>
               <button onClick={toggleSkipTutorial} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: skipTutorial ? 'rgba(245,185,66,0.18)' : 'rgba(15,23,42,0.8)', border: `1px solid ${skipTutorial ? '#f5b942' : '#475569'}`, color: skipTutorial ? '#fde68a' : '#e2e8f0', fontSize: '0.74rem' }}>
                 {skipTutorial ? 'Show Tutorial (Ch 1–4)' : 'Skip Tutorial'}
+              </button>
+              <button onClick={cycleWeatherMode} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: weather === 'off' ? 'rgba(15,23,42,0.8)' : 'rgba(8,48,68,0.68)', border: `1px solid ${weather === 'off' ? '#475569' : weather === 'light' ? '#f5b942' : '#22d3ee'}`, color: weather === 'off' ? '#94a3b8' : '#e0f9ff', fontSize: '0.74rem' }}>
+                Weather: {weather.toUpperCase()}
               </button>
               <button onClick={toggleSettings} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: 'rgba(15,23,42,0.8)', border: '1px solid #475569', color: '#e2e8f0', fontSize: '0.74rem' }}><Settings size={14} /> Settings</button>
               <button onClick={() => setScreen('hub', 'campaign')} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: 'rgba(15,23,42,0.8)', border: '1px solid #475569', color: '#fde68a', fontSize: '0.74rem' }}><Compass size={14} /> 55-Chapter Hub</button>

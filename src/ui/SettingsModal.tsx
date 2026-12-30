@@ -158,6 +158,32 @@ export const SettingsModal: React.FC = () => {
           </button>
         </div>
 
+        {/* Weather / Rain Quality */}
+        <div style={rowStyle}>
+          <div>
+            <div style={{ fontSize: '0.84rem', fontWeight: 600 }}>Weather / Rain Quality</div>
+            <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: '#94a3b8' }}>3D rain streaks, puddle ripples &amp; reflections</div>
+          </div>
+          <button
+            onClick={() => {
+              const next = settings.weather === 'on' ? 'light' : settings.weather === 'light' ? 'off' : 'on';
+              updateSettings({ weather: next });
+            }}
+            className="font-mono-tech"
+            style={{
+              cursor: 'pointer',
+              padding: '6px 12px',
+              borderRadius: '4px',
+              border: `1px solid ${settings.weather === 'off' ? '#475569' : settings.weather === 'light' ? '#f5b942' : '#22d3ee'}`,
+              background: settings.weather === 'off' ? 'rgba(30,41,59,0.6)' : settings.weather === 'light' ? 'rgba(245,185,66,0.2)' : 'rgba(34,211,238,0.2)',
+              color: settings.weather === 'off' ? '#94a3b8' : settings.weather === 'light' ? '#fef3c7' : '#e0f9ff',
+              fontSize: '0.68rem',
+            }}
+          >
+            {settings.weather.toUpperCase()}
+          </button>
+        </div>
+
         {/* Skip Tutorial Toggle */}
         <div style={rowStyle}>
           <div>

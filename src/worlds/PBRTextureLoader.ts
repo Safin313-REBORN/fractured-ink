@@ -66,12 +66,16 @@ const SET_URLS: Record<PBRSetKind, Record<string, string>> = {
 };
 
 export const CLOUD_TEXTURE_URL = '/textures/cloud_puff.png';
+export const PUDDLE_MASK_URL = '/textures/puddle_mask.png';
+export const PUDDLE_ROUGHNESS_URL = '/textures/puddle_roughness.png';
 
-// Preload all local PBR PNGs & cloud billow so Suspense streams everything before mount (0 404s, 0 external CDNs)
+// Preload all local PBR PNGs, cloud billow & puddle maps so Suspense streams everything before mount (0 404s, 0 external CDNs)
 Object.values(SET_URLS).forEach((entry) => {
   Object.values(entry).forEach((url) => useTexture.preload(url));
 });
 useTexture.preload(CLOUD_TEXTURE_URL);
+useTexture.preload(PUDDLE_MASK_URL);
+useTexture.preload(PUDDLE_ROUGHNESS_URL);
 
 const tiledCache = new Map<string, LoadedPBRSet>();
 

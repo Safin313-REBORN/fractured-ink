@@ -443,6 +443,8 @@ const FantasyPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ 
   const capRef = useRef<THREE.Mesh>(null);
   // Hooks MUST stay unconditionally at top of component!
   const cobbleTex = usePBRMaterialSet('fantasyCobble', p.size[0] / 3.2, p.size[2] / 3.2);
+  const weather = usePhaseShiftStore((s) => s.settings.weather);
+  const isWet = weather !== 'off';
   const edgeGeo = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(p.size[0], p.size[1], p.size[2])), [p.size]);
 
   const vineGeo = useMemo(() => {
@@ -586,8 +588,9 @@ const FantasyPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ 
           roughnessMap={cobbleTex.roughnessMap}
           aoMap={cobbleTex.aoMap}
           aoMapIntensity={0.85}
-          roughness={0.95}
-          metalness={0.1}
+          color={isWet ? '#c4cec8' : '#ffffff'}
+          roughness={isWet ? 0.72 : 0.95}
+          metalness={isWet ? 0.16 : 0.1}
         />
       </mesh>
       <mesh position={[0, p.size[1] * 0.5 + 0.025, p.size[2] * 0.48]}>
