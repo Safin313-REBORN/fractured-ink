@@ -27,13 +27,12 @@ const DroneEnemyModel: React.FC = () => {
       <primitive object={norm.wrapper} />
       {/* Thin glowing thruster stabilizer ring */}
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.05, 0]}>
-        <torusGeometry args={[0.88, 0.045, 8, 28]} />
-        <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={2.6} toneMapped={false} />
+        <torusGeometry args={[0.88, 0.04, 8, 28]} />
+        <meshStandardMaterial color="#7a8694" metalness={0.82} roughness={0.34} />
       </mesh>
-      {/* Crimson targeting eye visor */}
       <mesh position={[0, 0.02, 0.56]}>
-        <boxGeometry args={[0.38, 0.08, 0.08]} />
-        <meshStandardMaterial color="#ff1f4b" emissive="#ef4444" emissiveIntensity={3.6} toneMapped={false} />
+        <boxGeometry args={[0.32, 0.06, 0.06]} />
+        <meshStandardMaterial color="#c92a2a" emissive="#a61e1e" emissiveIntensity={1.6} />
       </mesh>
     </group>
   );
@@ -166,10 +165,9 @@ const BossDualRig: React.FC<{
         <mesh position={[0, 0.04, 0.45]}>
           <boxGeometry args={[0.98, 0.1, 0.06]} />
           <meshStandardMaterial
-            color={mode === 'SCIFI' ? '#67e8f9' : '#fde68a'}
-            emissive={mode === 'SCIFI' ? '#22d3ee' : '#f5b942'}
-            emissiveIntensity={3.8}
-            toneMapped={false}
+            color={mode === 'SCIFI' ? '#cbd5e1' : '#d6c3a5'}
+            emissive={mode === 'SCIFI' ? '#94a3b8' : '#c8a46b'}
+            emissiveIntensity={1.6}
           />
         </mesh>
         {[-0.56, 0.56].map((hx, idx) => (
@@ -198,10 +196,9 @@ const BossDualRig: React.FC<{
       <mesh position={[0, -0.15, 0.68]}>
         <octahedronGeometry args={[0.36, 0]} />
         <meshStandardMaterial
-          color={mode === 'SCIFI' ? '#67e8f9' : '#fde68a'}
-          emissive={mode === 'SCIFI' ? '#22d3ee' : '#f5b942'}
-          emissiveIntensity={3.0}
-          toneMapped={false}
+          color={mode === 'SCIFI' ? '#9aa5b1' : '#c8a46b'}
+          emissive={mode === 'SCIFI' ? '#7a8694' : '#b89458'}
+          emissiveIntensity={1.2}
         />
       </mesh>
       {mode === 'FANTASY' && (
@@ -210,7 +207,7 @@ const BossDualRig: React.FC<{
           <meshStandardMaterial color="#a855f7" emissive="#9333ea" emissiveIntensity={1.6} />
         </mesh>
       )}
-      <pointLight color={mode === 'SCIFI' ? '#22d3ee' : '#34d399'} intensity={6} distance={12} />
+      <pointLight color={mode === 'SCIFI' ? '#cfd9e6' : '#e6d7c3'} intensity={2.2} distance={9} />
     </group>
   );
 };

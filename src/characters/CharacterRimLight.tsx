@@ -5,9 +5,9 @@ import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { physicsState } from '../core/PhysicsState';
 
 const _camDir = new THREE.Vector3();
-const _targetColorSci = new THREE.Color('#38e8ff');
-const _targetColorFan = new THREE.Color('#ffd166');
-const _targetColorSync = new THREE.Color('#80f4d8');
+const _targetColorSci = new THREE.Color('#dde6f0');
+const _targetColorFan = new THREE.Color('#f5e6d3');
+const _targetColorSync = new THREE.Color('#ebe6df');
 
 /**
  * Pillar 6: Dynamic Camera-Relative Back-Edge Character Rim Light.
@@ -61,19 +61,19 @@ export const CharacterRimLight: React.FC = () => {
     const k = 1 - Math.exp(-8 * dt);
     const tgtCol = reality === 'FANTASY' ? _targetColorFan : reality === 'SYNC' ? _targetColorSync : _targetColorSci;
     spot.color.lerp(tgtCol, k);
-    const tgtInt = reality === 'FANTASY' ? 16.0 : 24.0;
+    const tgtInt = reality === 'FANTASY' ? 4.5 : 5.5;
     spot.intensity += (tgtInt - spot.intensity) * k;
   });
 
   return (
     <spotLight
       ref={spotRef}
-      color="#38e8ff"
-      intensity={22}
+      color="#dde6f0"
+      intensity={5.5}
       distance={11}
       angle={0.58}
-      penumbra={0.85}
-      decay={1.4}
+      penumbra={0.92}
+      decay={1.6}
     />
   );
 };

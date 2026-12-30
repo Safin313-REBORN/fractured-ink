@@ -51,12 +51,9 @@ const RIPPLE_FRAG = `
     float r3 = rippleLayer(tiledUv, 11.4, 0.78, 29.3);
     float ripple = (r1 + r2 * 0.8 + r3 * 0.55) * puddle * uIntensity;
 
-    vec3 coolHighlight = vec3(0.49, 0.83, 0.99);
-    vec3 warmLantern = vec3(1.0, 0.70, 0.42);
-    vec3 tint = mix(warmLantern, coolHighlight, uIsSciFi * 0.65 + 0.2);
-
-    float alpha = clamp(ripple * 0.62, 0.0, 0.55);
-    gl_FragColor = vec4(tint * (0.85 + ripple * 0.55), alpha);
+    vec3 tint = vec3(0.796, 0.835, 0.882); // neutral #cbd5e1 raindrop ring highlight
+    float alpha = clamp(ripple * 0.22, 0.0, 0.16);
+    gl_FragColor = vec4(tint, alpha);
   }
 `;
 

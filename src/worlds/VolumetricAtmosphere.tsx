@@ -75,23 +75,22 @@ const MIST_FRAG = `
     float n = fbm(uvA) * 0.65 + fbm(uvB) * 0.35;
     float wisps = smoothstep(0.24, 0.84, n);
 
-    // Directional sun in-scattering: warm dusk amber toward sun, cool twilight indigo away
+    // Natural atmospheric mist scattering (no orange/cyan neon washes)
     vec3 viewDir = normalize(vWorldPos - cameraPosition);
     float sunScatter = pow(max(0.0001, dot(viewDir, uSunDir)), 3.0);
 
-    vec3 fanCool = vec3(0.110, 0.141, 0.251); // #1c2440 twilight indigo
-    vec3 fanWarm = vec3(1.000, 0.557, 0.325); // #ff8e53 dusk amber
-    vec3 fanCol = mix(fanCool, fanWarm, sunScatter * 0.72 + 0.10);
+    vec3 fanCool = vec3(0.45, 0.49, 0.53);
+    vec3 fanWarm = vec3(0.847, 0.812, 0.761); // #d8cfc2 pale autumn haze
+    vec3 fanCol = mix(fanCool, fanWarm, sunScatter * 0.5 + 0.25);
 
-    vec3 sciCool = vec3(0.086, 0.125, 0.235); // neon-indigo urban haze
-    vec3 sciCyan = vec3(0.102, 0.450, 0.580); // distant cyan city scatter
-    vec3 sciWarm = vec3(0.950, 0.520, 0.290); // warm amber streetlamp horizon glow
-    vec3 sciCol = mix(sciCool, mix(sciCyan, sciWarm, sunScatter), 0.38 + sunScatter * 0.48);
+    vec3 sciCool = vec3(0.28, 0.32, 0.37);
+    vec3 sciMist = vec3(0.557, 0.608, 0.678); // #8e9bad rainy city mist
+    vec3 sciCol = mix(sciCool, sciMist, 0.35 + sunScatter * 0.35);
 
     vec3 col = mix(fanCol, sciCol, uSciFiMix);
-    float alpha = edgeFade * heightAtten * fgFade * wisps * uDensity;
+    float alpha = edgeFade * heightAtten * fgFade * wisps * uDensity * 0.48;
 
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.46));
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.22));
   }
 `;
 
@@ -239,14 +238,14 @@ export const VolumetricAtmosphere: React.FC<{ platforms: PlatformBox[] }> = ({ p
 
   const godRays = useMemo<GodRayDef[]>(
     () => [
-      { id: 'ray-0', pos: [-4, 8.8, -6.2], topR: 1.15, botR: 4.1, height: 26, rot: [0.14, 0, -0.44], seed: 1.1, intensity: 0.14, colorFan: '#ffaa66', colorSci: '#4fd8eb', tier: 'medium' },
-      { id: 'ray-1', pos: [5.5, 9.5, -8.0], topR: 1.35, botR: 4.8, height: 28, rot: [0.16, 0, -0.46], seed: 2.3, intensity: 0.16, colorFan: '#ff944d', colorSci: '#38bdf8', tier: 'medium' },
-      { id: 'ray-2', pos: [14.5, 8.6, -6.8], topR: 1.2, botR: 4.3, height: 26, rot: [0.12, 0, -0.42], seed: 3.7, intensity: 0.13, colorFan: '#ffb978', colorSci: '#ff9c54', tier: 'high' },
-      { id: 'ray-3', pos: [23.5, 9.4, -7.8], topR: 1.4, botR: 5.0, height: 29, rot: [0.15, 0, -0.45], seed: 4.9, intensity: 0.15, colorFan: '#ff9b59', colorSci: '#22d3ee', tier: 'medium' },
-      { id: 'ray-4', pos: [33.0, 9.0, -6.5], topR: 1.25, botR: 4.4, height: 27, rot: [0.13, 0, -0.43], seed: 6.2, intensity: 0.13, colorFan: '#ffaa66', colorSci: '#ff9e5e', tier: 'high' },
-      { id: 'ray-5', pos: [42.0, 9.6, -8.4], topR: 1.45, botR: 5.1, height: 29, rot: [0.16, 0, -0.46], seed: 7.4, intensity: 0.15, colorFan: '#ff9652', colorSci: '#38bdf8', tier: 'medium' },
-      { id: 'ray-6', pos: [52.0, 9.0, -7.2], topR: 1.3, botR: 4.6, height: 27, rot: [0.14, 0, -0.44], seed: 8.8, intensity: 0.13, colorFan: '#ffb573', colorSci: '#22d3ee', tier: 'high' },
-      { id: 'ray-7', pos: [10.0, 10.6, -15.5], topR: 2.1, botR: 6.8, height: 32, rot: [0.18, 0, -0.48], seed: 10.1, intensity: 0.11, colorFan: '#ff8e53', colorSci: '#5ce1e6', tier: 'high' },
+      { id: 'ray-0', pos: [-4, 8.8, -6.2], topR: 1.15, botR: 4.1, height: 26, rot: [0.14, 0, -0.44], seed: 1.1, intensity: 0.06, colorFan: '#d8cfc2', colorSci: '#8e9bad', tier: 'medium' },
+      { id: 'ray-1', pos: [5.5, 9.5, -8.0], topR: 1.35, botR: 4.8, height: 28, rot: [0.16, 0, -0.46], seed: 2.3, intensity: 0.07, colorFan: '#dfd6c8', colorSci: '#9aa6b8', tier: 'medium' },
+      { id: 'ray-2', pos: [14.5, 8.6, -6.8], topR: 1.2, botR: 4.3, height: 26, rot: [0.12, 0, -0.42], seed: 3.7, intensity: 0.055, colorFan: '#d8cfc2', colorSci: '#8e9bad', tier: 'high' },
+      { id: 'ray-3', pos: [23.5, 9.4, -7.8], topR: 1.4, botR: 5.0, height: 29, rot: [0.15, 0, -0.45], seed: 4.9, intensity: 0.065, colorFan: '#dfd6c8', colorSci: '#9aa6b8', tier: 'medium' },
+      { id: 'ray-4', pos: [33.0, 9.0, -6.5], topR: 1.25, botR: 4.4, height: 27, rot: [0.13, 0, -0.43], seed: 6.2, intensity: 0.055, colorFan: '#d8cfc2', colorSci: '#8e9bad', tier: 'high' },
+      { id: 'ray-5', pos: [42.0, 9.6, -8.4], topR: 1.45, botR: 5.1, height: 29, rot: [0.16, 0, -0.46], seed: 7.4, intensity: 0.065, colorFan: '#dfd6c8', colorSci: '#9aa6b8', tier: 'medium' },
+      { id: 'ray-6', pos: [52.0, 9.0, -7.2], topR: 1.3, botR: 4.6, height: 27, rot: [0.14, 0, -0.44], seed: 8.8, intensity: 0.055, colorFan: '#d8cfc2', colorSci: '#8e9bad', tier: 'high' },
+      { id: 'ray-7', pos: [10.0, 10.6, -15.5], topR: 2.1, botR: 6.8, height: 32, rot: [0.18, 0, -0.48], seed: 10.1, intensity: 0.05, colorFan: '#d8cfc2', colorSci: '#8e9bad', tier: 'high' },
     ],
     []
   );

@@ -44,37 +44,35 @@ function buildCyberKatana(scaleCompensate = 1): THREE.Group {
   bladeGeo.translate(-0.015, 0.04, -0.006);
 
   const steelMat = new THREE.MeshStandardMaterial({
-    color: '#0f172a',
-    metalness: 0.94,
-    roughness: 0.16,
+    color: '#2b3038',
+    metalness: 0.90,
+    roughness: 0.24,
   });
   const blade = new THREE.Mesh(bladeGeo, steelMat);
   blade.castShadow = true;
   katana.add(blade);
 
+  // Realistic brushed high-carbon steel hamon cutting edge (NO glowing neon tube!)
   const edgeCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0.022, 0.05, 0),
     new THREE.Vector3(0.035, 0.44, 0),
     new THREE.Vector3(0.012, 0.86, 0),
     new THREE.Vector3(-0.013, 0.96, 0),
   ]);
-  const edgeGeo = new THREE.TubeGeometry(edgeCurve, 20, 0.016, 6, false);
-  const plasmaMat = new THREE.MeshStandardMaterial({
-    color: '#e0f9ff',
-    emissive: '#22d3ee',
-    emissiveIntensity: 4.2,
-    toneMapped: false,
+  const edgeGeo = new THREE.TubeGeometry(edgeCurve, 20, 0.009, 6, false);
+  const honedSteelMat = new THREE.MeshStandardMaterial({
+    color: '#c9d2dc',
+    metalness: 0.94,
+    roughness: 0.14,
   });
-  katana.add(new THREE.Mesh(edgeGeo, plasmaMat));
+  katana.add(new THREE.Mesh(edgeGeo, honedSteelMat));
 
   const guard = new THREE.Mesh(
-    new THREE.BoxGeometry(0.11, 0.02, 0.06),
+    new THREE.BoxGeometry(0.11, 0.018, 0.058),
     new THREE.MeshStandardMaterial({
-      color: '#1e293b',
-      emissive: '#06b6d4',
-      emissiveIntensity: 1.2,
-      metalness: 0.9,
-      roughness: 0.25,
+      color: '#242930',
+      metalness: 0.88,
+      roughness: 0.30,
     })
   );
   guard.position.set(0.002, 0.03, 0);
@@ -82,14 +80,14 @@ function buildCyberKatana(scaleCompensate = 1): THREE.Group {
 
   const hilt = new THREE.Mesh(
     new THREE.CylinderGeometry(0.016, 0.018, 0.24, 10),
-    new THREE.MeshStandardMaterial({ color: '#090d14', roughness: 0.72, metalness: 0.35 })
+    new THREE.MeshStandardMaterial({ color: '#14171c', roughness: 0.82, metalness: 0.18 })
   );
   hilt.position.set(0.002, -0.1, 0);
   katana.add(hilt);
 
   const pommel = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.022, 0),
-    new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#22d3ee', emissiveIntensity: 2.6, toneMapped: false })
+    new THREE.OctahedronGeometry(0.02, 0),
+    new THREE.MeshStandardMaterial({ color: '#5c6672', metalness: 0.86, roughness: 0.26 })
   );
   pommel.position.set(0.002, -0.23, 0);
   katana.add(pommel);
@@ -228,19 +226,19 @@ export const RayanController: React.FC = () => {
 
   return (
     <>
-      {/* World-space Verlet Cloth Physics (tailored coat tails + cyan hem trim, clears deck cleanly!) */}
+      {/* World-space Verlet Cloth Physics — matte charcoal tactical coat tails, muted grey stitched hem */}
       <group ref={clothRef} visible={reality === 'SCIFI' || reality === 'SYNC'}>
         <ClothSimMesh
           anchorOffset={[-0.14, 0.96, -0.18]}
           widthTop={0.20}
           widthBot={0.30}
           length={0.56}
-          color="#1e2d40"
-          emissive="#0c4a6e"
-          emissiveIntensity={0.42}
-          roughness={0.52}
-          metalness={0.38}
-          trimColor="#22d3ee"
+          color="#262b33"
+          emissive="#000000"
+          emissiveIntensity={0.0}
+          roughness={0.78}
+          metalness={0.12}
+          trimColor="#4a5360"
           biasX={-0.08}
           biasZ={-0.22}
         />
@@ -249,12 +247,12 @@ export const RayanController: React.FC = () => {
           widthTop={0.20}
           widthBot={0.30}
           length={0.56}
-          color="#1e2d40"
-          emissive="#0c4a6e"
-          emissiveIntensity={0.42}
-          roughness={0.52}
-          metalness={0.38}
-          trimColor="#22d3ee"
+          color="#262b33"
+          emissive="#000000"
+          emissiveIntensity={0.0}
+          roughness={0.78}
+          metalness={0.12}
+          trimColor="#4a5360"
           biasX={0.08}
           biasZ={-0.22}
         />
@@ -263,10 +261,10 @@ export const RayanController: React.FC = () => {
           widthTop={0.08}
           widthBot={0.10}
           length={0.42}
-          color="#15324a"
-          emissive="#0891b2"
-          emissiveIntensity={0.35}
-          trimColor="#38e8ff"
+          color="#2e343d"
+          emissive="#000000"
+          emissiveIntensity={0.0}
+          trimColor="#4a5360"
           biasX={-0.14}
           biasZ={-0.24}
         />
@@ -291,35 +289,31 @@ export const RayanController: React.FC = () => {
             </group>
           </group>
 
-          {/* Front tactical fill light so Rayan's armor & cyan accents pop */}
-          <pointLight position={[0.2, 1.35, 1.4]} color="#bae6fd" intensity={3.2} distance={5.2} />
+          {/* Subtle neutral front key fill so dark fabric & leather stay readable */}
+          <pointLight position={[0.2, 1.4, 1.5]} color="#d4dce6" intensity={1.8} distance={4.5} />
 
-          {/* Cyber-Katana plasma slash crescent arc */}
+          {/* Subtle steel air-cut motion blur arc */}
           <mesh ref={slashRef} position={[0, 1.05, 0.78]} rotation={[Math.PI / 2, 0, 0]} visible={false}>
-            <torusGeometry args={[1.2, 0.09, 8, 28, Math.PI * 1.15]} />
-            <meshStandardMaterial
-              color="#e0f9ff"
-              emissive="#22d3ee"
-              emissiveIntensity={3.6}
+            <torusGeometry args={[1.18, 0.055, 8, 28, Math.PI * 1.1]} />
+            <meshBasicMaterial
+              color="#dce4ec"
               transparent
-              opacity={0.92}
-              toneMapped={false}
+              opacity={0.32}
+              depthWrite={false}
             />
           </mesh>
 
-          {/* Plasma Parry holographic shield dome */}
-          <mesh ref={parryRef} position={[0, 1.0, 0.35]} visible={false}>
-            <sphereGeometry args={[1.08, 18, 16]} />
-            <meshBasicMaterial color="#22d3ee" wireframe transparent opacity={0.62} />
+          {/* Subtle metallic deflection shimmer during parry */}
+          <mesh ref={parryRef} position={[0, 1.05, 0.45]} visible={false}>
+            <ringGeometry args={[0.55, 0.64, 24]} />
+            <meshBasicMaterial color="#cbd5e1" transparent opacity={0.36} depthWrite={false} side={THREE.DoubleSide} />
           </mesh>
 
-          {/* Overclock time-dilation ring */}
+          {/* Subtle Overclock focus ring */}
           <mesh ref={overclockRef} position={[0, 0.08, 0]} rotation={[Math.PI / 2, 0, 0]} visible={false}>
-            <ringGeometry args={[1.15, 1.38, 36]} />
-            <meshBasicMaterial color="#67e8f9" transparent opacity={0.78} side={THREE.DoubleSide} />
+            <ringGeometry args={[1.12, 1.24, 36]} />
+            <meshBasicMaterial color="#d4dce6" transparent opacity={0.34} side={THREE.DoubleSide} />
           </mesh>
-
-          <pointLight position={[0, 1.35, 0.6]} color="#22d3ee" intensity={2.4} distance={6} />
         </group>
       </group>
     </>

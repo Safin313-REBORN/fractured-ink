@@ -187,122 +187,118 @@ function injectFresnelRim(mat: THREE.MeshStandardMaterial, colorHex: string, str
 }
 
 /**
- * Rayan // The Architect — Matte-black tactical cyberpunk armor with crisp cyan neon trim,
- * preserving embedded normal/roughness maps + electric cyan Fresnel rim edge glow (#38e8ff).
+ * Rayan // The Architect — Realistic matte dark charcoal/gunmetal tactical fabric & ballistic armor,
+ * with ultra-subtle neutral physical grazing sky reflection (ZERO neon glow!).
  */
 export function applyRayanCyberpunkPBR(root: THREE.Object3D) {
   forEachStdMaterial(root, (mat, label) => {
     const low = label.toLowerCase();
     if (low.includes('visor')) {
-      mat.color.set('#0e324d');
-      mat.emissive.set('#22d3ee');
-      mat.emissiveIntensity = 2.2;
-      mat.metalness = 0.92;
-      mat.roughness = 0.12;
-      injectFresnelRim(mat, '#38e8ff', 1.15, 'rayan-rim-visor');
+      mat.color.set('#1b242e');
+      mat.emissive.set('#3d5a6d');
+      mat.emissiveIntensity = 0.25;
+      mat.metalness = 0.88;
+      mat.roughness = 0.14;
+      injectFresnelRim(mat, '#cad6e4', 0.18, 'rayan-rim-visor');
     } else {
-      // Tactical dark slate carbon-fiber armor so moonlight + Fresnel cyan rim cut sharply out of night!
-      mat.color.set('#4c6078');
-      mat.emissive.set('#0891b2');
-      mat.emissiveIntensity = 0.12;
-      mat.metalness = 0.56;
-      mat.roughness = 0.36;
-      injectFresnelRim(mat, '#38e8ff', 0.72, 'rayan-rim-armor');
+      mat.color.set('#363c44');
+      mat.emissive.set('#000000');
+      mat.emissiveIntensity = 0.0;
+      mat.metalness = 0.32;
+      mat.roughness = 0.58;
+      injectFresnelRim(mat, '#cad6e4', 0.14, 'rayan-rim-armor');
     }
     mat.needsUpdate = true;
   });
 }
 
 /**
- * Maya // The Memory-AI — Organic moss-green woven tunic with warm amber-ochre & emerald-gold Fresnel rim.
+ * Maya // The Memory-AI — Natural matte olive-forest woven tunic & weathered cognac leather wraps.
  */
 export function applyMayaFantasyPBR(root: THREE.Object3D) {
   forEachStdMaterial(root, (mat, label) => {
     const low = label.toLowerCase();
     if (low.includes('joint')) {
-      // Warm amber-ochre leather wraps / sash joints
-      mat.color.set('#d48b35');
-      mat.emissive.set('#f59e0b');
-      mat.emissiveIntensity = 0.26;
-      mat.metalness = 0.2;
-      mat.roughness = 0.68;
-      injectFresnelRim(mat, '#ffd166', 0.72, 'maya-rim-joint');
+      mat.color.set('#7a5a3a');
+      mat.emissive.set('#000000');
+      mat.emissiveIntensity = 0.0;
+      mat.metalness = 0.08;
+      mat.roughness = 0.78;
+      injectFresnelRim(mat, '#e6dac8', 0.10, 'maya-rim-joint');
     } else {
-      // Lush moss-green traveler tunic with warm gold dusk rim
-      mat.color.set('#247a5c');
-      mat.emissive.set('#10b981');
-      mat.emissiveIntensity = 0.22;
-      mat.metalness = 0.12;
-      mat.roughness = 0.65;
-      injectFresnelRim(mat, '#ffd166', 0.82, 'maya-rim-tunic');
+      mat.color.set('#4a5b46');
+      mat.emissive.set('#000000');
+      mat.emissiveIntensity = 0.0;
+      mat.metalness = 0.06;
+      mat.roughness = 0.84;
+      injectFresnelRim(mat, '#e6dac8', 0.12, 'maya-rim-tunic');
     }
     mat.needsUpdate = true;
   });
 }
 
 /**
- * Dual-Reality Boss & Brute PBR restyler (RobotExpressive.glb materials: Main, Grey, Black).
+ * Dual-Reality Boss & Brute PBR restyler — natural dark gunmetal titanium & weathered basalt stone.
  */
 export function applyBossPBR(root: THREE.Object3D, mode: 'SCIFI' | 'FANTASY' | 'CORRUPTED') {
   forEachStdMaterial(root, (mat, label) => {
     const low = label.toLowerCase();
     if (mode === 'SCIFI') {
       if (low.includes('main')) {
-        mat.color.set('#16283e');
-        mat.emissive.set('#06b6d4');
-        mat.emissiveIntensity = 0.24;
-        mat.metalness = 0.88;
-        mat.roughness = 0.22;
+        mat.color.set('#2b313a');
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0.0;
+        mat.metalness = 0.82;
+        mat.roughness = 0.34;
       } else if (low.includes('black')) {
-        mat.color.set('#090f1a');
-        mat.emissive.set('#0891b2');
-        mat.emissiveIntensity = 0.35;
-        mat.metalness = 0.94;
-        mat.roughness = 0.16;
-      } else {
-        mat.color.set('#253e59');
-        mat.emissive.set('#0e7490');
-        mat.emissiveIntensity = 0.16;
-        mat.metalness = 0.84;
+        mat.color.set('#1a1e24');
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0.0;
+        mat.metalness = 0.88;
         mat.roughness = 0.28;
+      } else {
+        mat.color.set('#434b56');
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0.0;
+        mat.metalness = 0.78;
+        mat.roughness = 0.38;
       }
     } else if (mode === 'FANTASY') {
       if (low.includes('main')) {
-        mat.color.set('#223c32');
-        mat.emissive.set('#059669');
-        mat.emissiveIntensity = 0.22;
-        mat.metalness = 0.18;
-        mat.roughness = 0.86;
-      } else if (low.includes('black')) {
-        mat.color.set('#1f162e');
-        mat.emissive.set('#f5b942');
-        mat.emissiveIntensity = 0.42;
-        mat.metalness = 0.3;
-        mat.roughness = 0.65;
-      } else {
-        mat.color.set('#345244');
-        mat.emissive.set('#047857');
-        mat.emissiveIntensity = 0.14;
-        mat.metalness = 0.12;
+        mat.color.set('#434740');
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0.0;
+        mat.metalness = 0.08;
         mat.roughness = 0.9;
+      } else if (low.includes('black')) {
+        mat.color.set('#2e312c');
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0.0;
+        mat.metalness = 0.12;
+        mat.roughness = 0.86;
+      } else {
+        mat.color.set('#555952');
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0.0;
+        mat.metalness = 0.06;
+        mat.roughness = 0.92;
       }
     } else {
-      // Corrupted Thorn Brute — grounded dark charred obsidian bark with subtle amethyst veins
       if (low.includes('black')) {
-        mat.color.set('#140a21');
-        mat.emissive.set('#9333ea');
-        mat.emissiveIntensity = 0.55;
+        mat.color.set('#262321');
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0.0;
       } else if (low.includes('main')) {
-        mat.color.set('#241838');
-        mat.emissive.set('#581c87');
-        mat.emissiveIntensity = 0.18;
+        mat.color.set('#383330');
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0.0;
       } else {
-        mat.color.set('#2e2242');
-        mat.emissive.set('#6b21a8');
-        mat.emissiveIntensity = 0.12;
+        mat.color.set('#47423e');
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0.0;
       }
-      mat.metalness = 0.28;
-      mat.roughness = 0.82;
+      mat.metalness = 0.18;
+      mat.roughness = 0.86;
     }
     mat.needsUpdate = true;
   });
@@ -336,11 +332,11 @@ export function applyArchivistPBR(root: THREE.Object3D) {
  */
 export function applyDronePBR(root: THREE.Object3D) {
   forEachStdMaterial(root, (mat) => {
-    mat.color.set('#80a8c8');
-    mat.emissive.set('#0891b2');
-    mat.emissiveIntensity = Math.max(mat.emissiveIntensity ?? 0, 0.48);
-    mat.metalness = 0.85;
-    mat.roughness = 0.25;
+    mat.color.set('#464e58');
+    mat.emissive.set('#000000');
+    mat.emissiveIntensity = 0.0;
+    mat.metalness = 0.78;
+    mat.roughness = 0.38;
     mat.needsUpdate = true;
   });
 }

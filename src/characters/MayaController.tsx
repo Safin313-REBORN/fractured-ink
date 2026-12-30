@@ -51,22 +51,22 @@ function buildSpiritStaff(scaleCompensate = 1): { group: THREE.Group; orb: THREE
   group.add(
     new THREE.Mesh(
       new THREE.TubeGeometry(vineCurve, 24, 0.012, 6, false),
-      new THREE.MeshStandardMaterial({ color: '#84cc16', emissive: '#10b981', emissiveIntensity: 0.65, roughness: 0.6 })
+      new THREE.MeshStandardMaterial({ color: '#4a593d', roughness: 0.88 })
     )
   );
 
   const orb = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.115, 0),
-    new THREE.MeshStandardMaterial({ color: '#6ee7b7', emissive: '#10b981', emissiveIntensity: 2.8, toneMapped: false })
+    new THREE.OctahedronGeometry(0.068, 1),
+    new THREE.MeshStandardMaterial({ color: '#e6c58b', emissive: '#d4a359', emissiveIntensity: 0.85, roughness: 0.25, metalness: 0.2 })
   );
-  orb.position.set(0, 0.9, 0);
+  orb.position.set(0, 0.88, 0);
   group.add(orb);
 
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.17, 0.018, 8, 22),
-    new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#f5b942', emissiveIntensity: 2.4, toneMapped: false })
+    new THREE.TorusGeometry(0.115, 0.012, 8, 22),
+    new THREE.MeshStandardMaterial({ color: '#8f6c43', roughness: 0.58, metalness: 0.45 })
   );
-  ring.position.set(0, 0.9, 0);
+  ring.position.set(0, 0.88, 0);
   ring.rotation.set(0.6, 0.4, 0);
   group.add(ring);
 
@@ -247,19 +247,19 @@ export const MayaController: React.FC = () => {
 
   return (
     <>
-      {/* World-space Verlet Cloth Physics: Fantasy Traveler Cloak & Flowing Amber Sash */}
+      {/* World-space Verlet Cloth Physics: Matte moss-wool cloak & earth-ochre sash */}
       <group ref={clothRef} visible={reality === 'FANTASY'}>
         <ClothSimMesh
           anchorOffset={[0, 1.24, -0.18]}
           widthTop={0.32}
           widthBot={0.50}
           length={0.68}
-          color="#247a5c"
-          emissive="#047857"
-          emissiveIntensity={0.36}
-          roughness={0.76}
-          metalness={0.06}
-          trimColor="#f5b942"
+          color="#3f4e3d"
+          emissive="#000000"
+          emissiveIntensity={0.0}
+          roughness={0.86}
+          metalness={0.04}
+          trimColor="#967a52"
           biasZ={-0.24}
         />
         <ClothSimMesh
@@ -267,11 +267,11 @@ export const MayaController: React.FC = () => {
           widthTop={0.13}
           widthBot={0.18}
           length={0.56}
-          color="#d97706"
-          emissive="#b45309"
-          emissiveIntensity={0.38}
-          roughness={0.70}
-          metalness={0.08}
+          color="#8a6840"
+          emissive="#000000"
+          emissiveIntensity={0.0}
+          roughness={0.82}
+          metalness={0.06}
           biasX={-0.12}
           biasZ={-0.22}
         />
@@ -289,17 +289,13 @@ export const MayaController: React.FC = () => {
             <group position={[0, -0.82, 0]}>
               <primitive object={mayaNorm.wrapper} />
 
-              <mesh position={[0, 1.56, 0.0]} rotation={[Math.PI * 0.48, 0, 0]}>
-                <torusGeometry args={[0.135, 0.016, 8, 22]} />
-                <meshStandardMaterial color="#fde68a" emissive="#fbbf24" emissiveIntensity={2.2} toneMapped={false} />
-              </mesh>
               <mesh position={[0, 1.24, -0.18]} rotation={[0.25, 0, 0]}>
                 <cylinderGeometry args={[0.045, 0.028, 0.56, 8]} />
-                <meshStandardMaterial color="#1a120d" roughness={0.85} />
+                <meshStandardMaterial color="#1a1612" roughness={0.85} />
               </mesh>
               <mesh position={[0, 1.12, 0]} rotation={[0.08, 0, -0.18]}>
                 <torusGeometry args={[0.175, 0.036, 8, 20]} />
-                <meshStandardMaterial color="#d97706" emissive="#f59e0b" emissiveIntensity={0.42} roughness={0.75} />
+                <meshStandardMaterial color="#8a6840" roughness={0.84} />
               </mesh>
               <group position={[0.30, 0.88, 0.14]} rotation={[0.14, 0, -0.08]}>
                 <primitive object={worldStaff.group} />
@@ -322,20 +318,18 @@ export const MayaController: React.FC = () => {
           </group>
         </group>
 
-        {/* Spirit Shield Dome */}
+        {/* Subtle translucent defensive ward */}
         <mesh ref={shieldRef} visible={false} position={[0, 0.92, 0]}>
-          <sphereGeometry args={[1.18, 18, 14]} />
-          <meshStandardMaterial
-            color="#34d399"
-            emissive="#f5b942"
-            emissiveIntensity={1.6}
+          <sphereGeometry args={[1.15, 18, 14]} />
+          <meshBasicMaterial
+            color="#e2d4bc"
             transparent
-            opacity={0.28}
-            wireframe
+            opacity={0.14}
+            depthWrite={false}
           />
         </mesh>
 
-        <pointLight position={[0.4, 1.5, 0.4]} color="#34d399" intensity={2.4} distance={6} />
+        <pointLight position={[0.4, 1.5, 0.4]} color="#f5e6d3" intensity={1.1} distance={4.5} />
       </group>
     </>
   );

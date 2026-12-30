@@ -94,14 +94,11 @@ export const RainWeatherSystem: React.FC<{ platforms: PlatformBox[] }> = ({ plat
     return g;
   }, []);
 
-  // Color variation: cool cyan/silver streaks mixed with warm amber lantern-lit rim streaks
+  // Neutral realistic raindrop silver-grey (zero neon cyan/amber colored streaks!)
   useEffect(() => {
     if (!rainRef.current) return;
-    const c = new THREE.Color();
+    const c = new THREE.Color('#d4dce4');
     for (let i = 0; i < MAX_RAIN; i++) {
-      if (i % 7 === 0) c.set('#ffc58a');       // warm amber lantern glint
-      else if (i % 3 === 0) c.set('#93e5ff');  // cool cyan neon glint
-      else c.set('#cfe2f5');                   // natural raindrop silver
       rainRef.current.setColorAt(i, c);
     }
     if (rainRef.current.instanceColor) rainRef.current.instanceColor.needsUpdate = true;
@@ -139,10 +136,10 @@ export const RainWeatherSystem: React.FC<{ platforms: PlatformBox[] }> = ({ plat
 
     const activeDrops =
       curReality === 'SCIFI'
-        ? (curWeather === 'light' ? 1500 : 3400)
+        ? (curWeather === 'light' ? 1200 : 2800)
         : curReality === 'SYNC'
-          ? (curWeather === 'light' ? 1200 : 2600)
-          : (curWeather === 'light' ? 750 : 1600);
+          ? (curWeather === 'light' ? 750 : 1400)
+          : (curWeather === 'light' ? 180 : 380);
 
     const speedMult = curReality === 'FANTASY' ? 0.72 : 1.0;
     const windX = 3.6 * speedMult;
@@ -241,19 +238,19 @@ export const RainWeatherSystem: React.FC<{ platforms: PlatformBox[] }> = ({ plat
         <meshBasicMaterial
           color="#ffffff"
           transparent
-          opacity={weather === 'light' ? 0.16 : 0.24}
+          opacity={weather === 'light' ? 0.08 : 0.13}
           depthWrite={false}
           side={THREE.DoubleSide}
         />
       </instancedMesh>
 
-      {/* Micro Ground Splash Impact Rings */}
+      {/* Micro Ground Splash Impact Rings (subtle realistic water impact) */}
       <instancedMesh ref={splashRef} args={[undefined, undefined, SPLASH_COUNT]} frustumCulled={false}>
-        <ringGeometry args={[0.84, 1.0, 16]} />
+        <ringGeometry args={[0.88, 1.0, 16]} />
         <meshBasicMaterial
-          color="#cfe7ff"
+          color="#cbd5e1"
           transparent
-          opacity={weather === 'light' ? 0.12 : 0.19}
+          opacity={weather === 'light' ? 0.03 : 0.05}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />

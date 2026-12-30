@@ -1,11 +1,14 @@
 :root {
-  --cyan: #22d3ee;
-  --cyan-bright: #67e8f9;
-  --emerald: #34d399;
-  --gold: #f5b942;
-  --gold-bright: #fde68a;
-  --ink-dark: #05080d;
-  --font-scifi: 'Orbitron', system-ui, sans-serif;
+  --bg-obsidian: #0c0e12;
+  --surface-charcoal: rgba(14, 16, 20, 0.88);
+  --border-hairline: rgba(255, 255, 255, 0.12);
+  --text-primary: #eceef2;
+  --text-muted: #98a1ad;
+  --accent-brass: #c8a46b;
+  --accent-steel: #b8c2ce;
+  --accent-sage: #7ea088;
+  --accent-danger: #c9625d;
+  --font-scifi: 'Inter', system-ui, sans-serif;
   --font-mythic: 'Cinzel', Georgia, serif;
   --font-body: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
@@ -23,50 +26,43 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--ink-dark);
-  color: #e6f1f8;
+  background: var(--bg-obsidian);
+  color: var(--text-primary);
   font-family: var(--font-body);
   user-select: none;
+  -webkit-font-smoothing: antialiased;
 }
 
-.font-scifi { font-family: var(--font-scifi); }
+.font-scifi { font-family: var(--font-body); letter-spacing: 0.08em; }
 .font-mythic { font-family: var(--font-mythic); }
 .font-mono-tech { font-family: var(--font-mono); }
 
-@keyframes shiftFlashCyan {
-  0% { opacity: 0.72; box-shadow: inset 0 0 140px rgba(34, 211, 238, 0.9); }
-  100% { opacity: 0; box-shadow: inset 0 0 0 rgba(34, 211, 238, 0); }
-}
-
-@keyframes shiftFlashInk {
-  0% { opacity: 0.72; box-shadow: inset 0 0 140px rgba(52, 211, 153, 0.85), inset 0 0 220px rgba(245, 185, 66, 0.55); }
-  100% { opacity: 0; box-shadow: inset 0 0 0 rgba(52, 211, 153, 0); }
+@keyframes shiftFlashNeutral {
+  0% { opacity: 0.22; background: #e8ecf2; }
+  100% { opacity: 0; background: #e8ecf2; }
 }
 
 @keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-.anim-flash-scifi {
-  animation: shiftFlashCyan 0.42s ease-out forwards;
-}
-
+.anim-flash-scifi,
 .anim-flash-fantasy {
-  animation: shiftFlashInk 0.48s ease-out forwards;
+  animation: shiftFlashNeutral 0.28s ease-out forwards;
 }
 
 .anim-fade-in-up {
-  animation: fadeInUp 0.28s ease-out both;
+  animation: fadeInUp 0.24s ease-out both;
 }
 
 .fi-scroll::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 .fi-scroll::-webkit-scrollbar-track {
-  background: rgba(10, 16, 25, 0.65);
+  background: rgba(12, 14, 18, 0.7);
 }
 .fi-scroll::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(34, 211, 238, 0.55), rgba(245, 185, 66, 0.55));
+  background: rgba(255, 255, 255, 0.2);
   border-radius: 3px;
 }

@@ -51,10 +51,10 @@ const SciFiSkylineAndBillboards: React.FC = () => {
 
   const billboards = useMemo(
     () => [
-      { x: 4, y: 11.5, z: -26, tex: makeHoloBillboardTexture('AETHER CORP', 'NEURAL EXTRACTION GRID', '#22d3ee') },
-      { x: 22, y: 14.0, z: -28, tex: makeHoloBillboardTexture('SECTOR 09', 'RESTRICTED VAULT DECK', '#f59e0b') },
-      { x: 42, y: 12.0, z: -26, tex: makeHoloBillboardTexture('SYNAPSE LINK', 'PHASE-SHIFT PROTOCOL', '#34d399') },
-      { x: -12, y: 10.5, z: -27, tex: makeHoloBillboardTexture('ARCHIVIST OS', 'MEMORY INDEX ACTIVE', '#38bdf8') },
+      { x: 4, y: 11.5, z: -26, tex: makeHoloBillboardTexture('AETHER CORP', 'SECTOR 09 FACILITY', '#9aa5b1') },
+      { x: 22, y: 14.0, z: -28, tex: makeHoloBillboardTexture('VAULT DECK', 'RESTRICTED ACCESS', '#c8a46b') },
+      { x: 42, y: 12.0, z: -26, tex: makeHoloBillboardTexture('TRANSIT BAY', 'LEVEL B4', '#9aa5b1') },
+      { x: -12, y: 10.5, z: -27, tex: makeHoloBillboardTexture('ARCHIVE TOWER', 'OPERATIONS', '#9aa5b1') },
     ],
     []
   );
@@ -81,12 +81,12 @@ const SciFiSkylineAndBillboards: React.FC = () => {
             />
           </mesh>
           <mesh position={[0, 0, t.w * 0.51]}>
-            <boxGeometry args={[0.22, t.h * 0.88, 0.08]} />
+            <boxGeometry args={[0.18, t.h * 0.84, 0.06]} />
             <meshStandardMaterial
-              color={i % 3 === 0 ? '#fde68a' : '#67e8f9'}
-              emissive={i % 3 === 0 ? '#f59e0b' : '#22d3ee'}
-              emissiveIntensity={2.0}
-              toneMapped={false}
+              color={i % 3 === 0 ? '#a89f92' : '#6c7a89'}
+              emissive={i % 3 === 0 ? '#8c7a62' : '#4a5562'}
+              emissiveIntensity={0.35}
+              roughness={0.32}
             />
           </mesh>
         </group>
@@ -198,7 +198,7 @@ const SciFiGroundDetails: React.FC<{ platforms: PlatformBox[] }> = ({ platforms 
       </instancedMesh>
       <instancedMesh ref={chevronRef} args={[undefined, undefined, 64]}>
         <ringGeometry args={[0.26, 0.34, 4]} />
-        <meshBasicMaterial color="#22d3ee" transparent opacity={0.34} side={THREE.DoubleSide} />
+        <meshBasicMaterial color="#7a8694" transparent opacity={0.18} side={THREE.DoubleSide} />
       </instancedMesh>
       <points ref={steamRef} geometry={steamGeo}>
         <pointsMaterial map={puffTex} color="#a5f3fc" size={1.85} transparent opacity={0.22} depthWrite={false} />
@@ -345,8 +345,8 @@ const SciFiArchitecturalBackdrop: React.FC = () => {
           if (!sm.isMeshStandardMaterial) return;
           const n = sm.name.toLowerCase();
           if (n.includes('blue') || n.includes('light')) {
-            sm.emissive.set('#0891b2');
-            sm.emissiveIntensity = 1.65;
+            sm.emissive.set('#2a313a');
+            sm.emissiveIntensity = 0.25;
             sm.toneMapped = false;
           } else {
             sm.color.multiply(new THREE.Color('#6b88a8'));
@@ -403,7 +403,7 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
             metalness={isWet ? 0.45 : 0.35}
           />
         </mesh>
-        <gridHelper args={[96, 40, '#0891b2', '#0c2338']} position={[22, -6.72, -8]} />
+        <gridHelper args={[96, 40, '#343b44', '#232830']} position={[22, -6.72, -8]} />
 
         <ArchivistMonolith position={[chapter === 1 ? 39 : 46, 2.5, -7.2]} />
       </group>
@@ -435,8 +435,8 @@ const SciFiPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ p,
       pulseRef.current.rotation.y += 0.025;
       if (p.kind === 'hackNode') {
         const mat = pulseRef.current.material as THREE.MeshStandardMaterial;
-        mat.color.set(p.purified ? '#34d399' : '#fbbf24');
-        mat.emissive.set(p.purified ? '#10b981' : '#f59e0b');
+        mat.color.set(p.purified ? '#688f76' : '#c8a46b');
+        mat.emissive.set(p.purified ? '#4f7a60' : '#b88e4e');
       }
     }
   });
@@ -444,34 +444,27 @@ const SciFiPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ p,
   if (p.disabled) return null;
 
   if (!isActive) {
-    if (p.kind === 'laserGate') return null;
-    return (
-      <group ref={meshRef} position={p.pos}>
-        <lineSegments geometry={edgeGeo}>
-          <lineBasicMaterial color="#22d3ee" transparent opacity={0.28} />
-        </lineSegments>
-      </group>
-    );
+    return null;
   }
 
   if (p.kind === 'laserGate') {
     return (
       <group ref={meshRef} position={p.pos}>
-        <mesh position={[0, p.size[1] * 0.5, 0]}>
-          <boxGeometry args={[p.size[0] + 0.35, 0.25, p.size[2] + 0.3]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.2} />
+        <mesh position={[0, p.size[1] * 0.5, 0]} castShadow receiveShadow>
+          <boxGeometry args={[p.size[0] + 0.35, 0.24, p.size[2] + 0.28]} />
+          <meshStandardMaterial color="#303740" metalness={0.78} roughness={0.38} />
         </mesh>
-        <mesh position={[0, -p.size[1] * 0.5, 0]}>
-          <boxGeometry args={[p.size[0] + 0.35, 0.25, p.size[2] + 0.3]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.2} />
+        <mesh position={[0, -p.size[1] * 0.5, 0]} receiveShadow>
+          <boxGeometry args={[p.size[0] + 0.35, 0.24, p.size[2] + 0.28]} />
+          <meshStandardMaterial color="#303740" metalness={0.78} roughness={0.38} />
         </mesh>
         {[-0.6, 0, 0.6].map((lz, idx) => (
           <mesh key={idx} position={[0, 0, lz]}>
-            <cylinderGeometry args={[0.075, 0.075, p.size[1], 10]} />
-            <meshStandardMaterial color="#fda4af" emissive="#ef4444" emissiveIntensity={2.8} transparent opacity={0.94} toneMapped={false} />
+            <cylinderGeometry args={[0.024, 0.024, p.size[1], 8]} />
+            <meshStandardMaterial color="#d62828" emissive="#c92a2a" emissiveIntensity={1.65} transparent opacity={0.85} />
           </mesh>
         ))}
-        <pointLight color="#f43f5e" intensity={4.5} distance={6} />
+        <pointLight color="#d62828" intensity={1.8} distance={5} />
       </group>
     );
   }
@@ -480,18 +473,17 @@ const SciFiPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ p,
     const hacked = Boolean(p.purified);
     return (
       <group ref={meshRef} position={p.pos}>
-        <mesh ref={pulseRef}>
-          <octahedronGeometry args={[0.58, 0]} />
+        <mesh ref={pulseRef} castShadow>
+          <octahedronGeometry args={[0.42, 0]} />
           <meshStandardMaterial
-            color={hacked ? '#34d399' : '#fbbf24'}
-            emissive={hacked ? '#10b981' : '#f59e0b'}
-            emissiveIntensity={hacked ? 2.0 : 3.0}
-            metalness={0.45}
-            roughness={0.2}
-            toneMapped={false}
+            color={hacked ? '#688f76' : '#c8a46b'}
+            emissive={hacked ? '#4f7a60' : '#b88e4e'}
+            emissiveIntensity={0.65}
+            metalness={0.55}
+            roughness={0.32}
           />
         </mesh>
-        <pointLight color={hacked ? '#34d399' : '#f59e0b'} intensity={3.5} distance={6} />
+        <pointLight color={hacked ? '#8fb39a' : '#d6b680'} intensity={1.6} distance={4.5} />
       </group>
     );
   }
@@ -500,18 +492,18 @@ const SciFiPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ p,
     return (
       <group ref={meshRef} position={p.pos}>
         <mesh ref={pulseRef}>
-          <torusGeometry args={[0.56, 0.09, 10, 28]} />
-          <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={3.2} toneMapped={false} />
+          <torusGeometry args={[0.44, 0.055, 8, 24]} />
+          <meshStandardMaterial color="#8d99a6" metalness={0.82} roughness={0.28} />
         </mesh>
         <mesh>
-          <sphereGeometry args={[0.24, 14, 14]} />
-          <meshStandardMaterial color="#e0f9ff" emissive="#22d3ee" emissiveIntensity={2.8} toneMapped={false} />
+          <sphereGeometry args={[0.16, 12, 12]} />
+          <meshStandardMaterial color="#c8a46b" emissive="#b08b52" emissiveIntensity={0.6} />
         </mesh>
       </group>
     );
   }
 
-  // Real-scale steel catwalk deck with 5-map metric-tiled PBR, under-truss beams & safety rail
+  // Real-scale steel catwalk deck with 5-map metric-tiled PBR & industrial brushed steel curbs
   return (
     <group ref={meshRef} position={p.pos}>
       <mesh receiveShadow castShadow>
@@ -523,30 +515,26 @@ const SciFiPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ p,
           aoMap={metalTex.aoMap}
           metalnessMap={metalTex.metalnessMap}
           aoMapIntensity={0.85}
-          color={isWet ? '#bcc8d4' : '#ffffff'}
-          metalness={0.92}
-          roughness={isWet ? 0.74 : 1.0}
+          color={isWet ? '#b2bac2' : '#c8cfd6'}
+          metalness={0.78}
+          roughness={isWet ? 0.62 : 0.85}
         />
       </mesh>
       <mesh position={[0, -p.size[1] * 0.5 - 0.14, 0]}>
         <boxGeometry args={[p.size[0] * 0.94, 0.22, p.size[2] * 0.72]} />
-        <meshStandardMaterial color="#0f1c2e" metalness={0.86} roughness={0.34} />
+        <meshStandardMaterial color="#232830" metalness={0.80} roughness={0.44} />
       </mesh>
       <mesh position={[0, p.size[1] * 0.5 + 0.55, -p.size[2] * 0.48]}>
         <boxGeometry args={[p.size[0] * 0.98, 0.06, 0.06]} />
-        <meshStandardMaterial color="#1f354e" metalness={0.88} roughness={0.26} />
+        <meshStandardMaterial color="#3a4149" metalness={0.82} roughness={0.36} />
       </mesh>
       <mesh position={[0, p.size[1] * 0.5 + 0.02, p.size[2] * 0.48]}>
-        <boxGeometry args={[p.size[0], 0.04, 0.1]} />
-        <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={1.65} toneMapped={false} />
+        <boxGeometry args={[p.size[0], 0.055, 0.14]} />
+        <meshStandardMaterial color="#3a4149" metalness={0.78} roughness={0.42} />
       </mesh>
       <mesh position={[0, p.size[1] * 0.5 + 0.02, -p.size[2] * 0.48]}>
-        <boxGeometry args={[p.size[0], 0.04, 0.1]} />
-        <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={1.45} toneMapped={false} />
-      </mesh>
-      <mesh position={[0, 0, p.size[2] * 0.515]}>
-        <boxGeometry args={[p.size[0] * 0.98, 0.09, 0.04]} />
-        <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={2.2} toneMapped={false} />
+        <boxGeometry args={[p.size[0], 0.055, 0.14]} />
+        <meshStandardMaterial color="#3a4149" metalness={0.78} roughness={0.42} />
       </mesh>
     </group>
   );

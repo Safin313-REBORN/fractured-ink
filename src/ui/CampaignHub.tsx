@@ -30,8 +30,8 @@ export const CampaignHub: React.FC = () => {
         inset: 0,
         display: 'flex',
         flexDirection: 'column',
-        background: 'radial-gradient(ellipse at 18% 12%, rgba(8,52,72,0.42), transparent 50%), radial-gradient(ellipse at 85% 88%, rgba(20,58,40,0.36), transparent 50%), #05080d',
-        color: '#e6f1f8',
+        background: '#0c0e12',
+        color: '#eceef2',
         overflow: 'hidden',
       }}
     >
@@ -57,9 +57,8 @@ export const CampaignHub: React.FC = () => {
             <ArrowLeft size={13} /> Title
           </button>
           <div>
-            <span className="font-scifi" style={{ fontSize: '1.05rem', color: '#22d3ee', fontWeight: 800 }}>FRACTURED </span>
-            <span className="font-mythic" style={{ fontSize: '1.12rem', color: '#f5b942', fontWeight: 800 }}>INK</span>
-            <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: '#94a3b8' }}>7 ACTS · 55 CHAPTERS · 8 PLAYABLE 3D STAGES</div>
+            <span style={{ fontSize: '1.0rem', color: '#eceef2', fontWeight: 700, letterSpacing: '0.12em' }}>FRACTURED INK</span>
+            <div className="font-mono-tech" style={{ fontSize: '0.6rem', color: '#98a1ad' }}>7 ACTS · 55 CHAPTERS · 8 PLAYABLE STAGES</div>
           </div>
         </div>
 
@@ -80,9 +79,9 @@ export const CampaignHub: React.FC = () => {
                 gap: '6px',
                 padding: '7px 13px',
                 borderRadius: '5px',
-                background: tab === id ? 'rgba(34,211,238,0.22)' : 'rgba(15,23,42,0.72)',
-                border: `1px solid ${tab === id ? '#22d3ee' : 'rgba(148,163,184,0.28)'}`,
-                color: tab === id ? '#e0f9ff' : '#cbd5e1',
+                background: tab === id ? 'rgba(236,238,242,0.14)' : 'transparent',
+                border: `1px solid ${tab === id ? 'rgba(236,238,242,0.45)' : 'rgba(255,255,255,0.14)'}`,
+                color: tab === id ? '#eceef2' : '#98a1ad',
                 fontSize: '0.68rem',
               }}
             >
@@ -91,8 +90,8 @@ export const CampaignHub: React.FC = () => {
           ))}
         </div>
 
-        <div className="font-mono-tech" style={{ fontSize: '0.68rem', color: '#cbd5e1' }}>
-          CLEARED <strong style={{ color: '#22d3ee' }}>{Object.keys(progress.completedChapters).length}/8</strong> · SHIFTS <strong style={{ color: '#34d399' }}>{progress.totalShifts}</strong>
+        <div className="font-mono-tech" style={{ fontSize: '0.66rem', color: '#98a1ad' }}>
+          CLEARED <strong style={{ color: '#eceef2' }}>{Object.keys(progress.completedChapters).length}/8</strong> · SHIFTS <strong style={{ color: '#c8a46b' }}>{progress.totalShifts}</strong>
         </div>
       </header>
 
@@ -145,8 +144,8 @@ export const CampaignHub: React.FC = () => {
                             padding: '11px',
                             borderRadius: '6px',
                             cursor: 'pointer',
-                            background: isSel ? 'linear-gradient(135deg, rgba(14,116,144,0.36), rgba(16,125,90,0.28))' : canPlay ? 'rgba(10,20,30,0.88)' : 'rgba(10,14,22,0.58)',
-                            border: isSel ? '1px solid #22d3ee' : canPlay ? '1px solid rgba(52,211,153,0.45)' : '1px solid rgba(148,163,184,0.16)',
+                            background: isSel ? 'rgba(236,238,242,0.10)' : canPlay ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.015)',
+                            border: isSel ? '1px solid #c8a46b' : canPlay ? '1px solid rgba(255,255,255,0.18)' : '1px solid rgba(255,255,255,0.08)',
                           }}
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>

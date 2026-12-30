@@ -707,21 +707,21 @@ const SharedPlatformMesh: React.FC<{
               roughness={reality === 'SCIFI' ? 0.35 : 0.9}
             />
           </mesh>
-          {/* Sleek edge trim rails */}
-          <mesh position={[0, p.size[1] * 0.5 + 0.02, p.size[2] * 0.48]}>
-            <boxGeometry args={[p.size[0], 0.045, 0.14]} />
+          {/* Sleek weathered stone kerbs (Fantasy) / industrial brushed steel curbs (Sci-Fi) */}
+          <mesh position={[0, p.size[1] * 0.5 + 0.02, p.size[2] * 0.48]} receiveShadow>
+            <boxGeometry args={[p.size[0], 0.055, 0.16]} />
             <meshStandardMaterial
-              color={reality === 'SYNC' ? '#f5b942' : reality === 'SCIFI' ? '#22d3ee' : '#15805b'}
-              emissive={reality === 'SYNC' ? '#22d3ee' : reality === 'SCIFI' ? '#0891b2' : '#059669'}
-              emissiveIntensity={reality === 'SYNC' ? 0.95 : reality === 'SCIFI' ? 0.52 : 0.25}
+              color={reality === 'FANTASY' ? '#595b57' : '#3a4149'}
+              metalness={reality === 'FANTASY' ? 0.06 : 0.72}
+              roughness={reality === 'FANTASY' ? 0.92 : 0.46}
             />
           </mesh>
-          <mesh position={[0, p.size[1] * 0.5 + 0.02, -p.size[2] * 0.48]}>
-            <boxGeometry args={[p.size[0], 0.045, 0.14]} />
+          <mesh position={[0, p.size[1] * 0.5 + 0.02, -p.size[2] * 0.48]} receiveShadow>
+            <boxGeometry args={[p.size[0], 0.055, 0.16]} />
             <meshStandardMaterial
-              color={reality === 'SYNC' ? '#f5b942' : reality === 'SCIFI' ? '#22d3ee' : '#15805b'}
-              emissive={reality === 'SYNC' ? '#22d3ee' : reality === 'SCIFI' ? '#0891b2' : '#059669'}
-              emissiveIntensity={reality === 'SYNC' ? 0.95 : reality === 'SCIFI' ? 0.52 : 0.25}
+              color={reality === 'FANTASY' ? '#595b57' : '#3a4149'}
+              metalness={reality === 'FANTASY' ? 0.06 : 0.72}
+              roughness={reality === 'FANTASY' ? 0.92 : 0.46}
             />
           </mesh>
         </>
@@ -758,15 +758,14 @@ const CollectiblesLayer: React.FC = () => {
         const isDone = collected.includes(c.id);
         return (
           <group key={c.id} position={c.pos} visible={!isDone}>
-            <mesh>
-              <boxGeometry args={[0.55, 0.72, 0.08]} />
+            <mesh castShadow>
+              <boxGeometry args={[0.38, 0.50, 0.04]} />
               <meshStandardMaterial
-                color={c.layer === 'scifi-only' ? '#67e8f9' : '#fef3c7'}
-                emissive={c.layer === 'scifi-only' ? '#22d3ee' : '#f5b942'}
-                emissiveIntensity={active ? 2.4 : 0.4}
+                color={c.layer === 'scifi-only' ? '#9aa5b1' : '#dfd6c5'}
+                metalness={c.layer === 'scifi-only' ? 0.72 : 0.04}
+                roughness={c.layer === 'scifi-only' ? 0.34 : 0.88}
                 transparent
-                opacity={active ? 1 : 0.3}
-                toneMapped={false}
+                opacity={active ? 1 : 0.22}
               />
             </mesh>
           </group>

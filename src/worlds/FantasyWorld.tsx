@@ -52,8 +52,8 @@ const FantasyShrineRuins: React.FC = () => {
           const sm = m as THREE.MeshStandardMaterial;
           if (!sm.isMeshStandardMaterial) return;
           sm.color.multiply(new THREE.Color('#95c5b0'));
-          sm.emissive.set('#064e3b');
-          sm.emissiveIntensity = 0.22;
+          sm.emissive.set('#000000');
+          sm.emissiveIntensity = 0.0;
           sm.roughness = Math.max(sm.roughness, 0.72);
           sm.needsUpdate = true;
         });
@@ -213,12 +213,10 @@ const FantasyGroundScatter: React.FC<{ platforms: PlatformBox[] }> = ({ platform
         />
       </instancedMesh>
       <instancedMesh ref={shroomRef} args={[undefined, undefined, 80]}>
-        <coneGeometry args={[0.18, 0.22, 7]} />
+        <coneGeometry args={[0.16, 0.2, 7]} />
         <meshStandardMaterial
-          color="#6ee7b7"
-          emissive="#10b981"
-          emissiveIntensity={2.1}
-          toneMapped={false}
+          color="#a8987e"
+          roughness={0.86}
         />
       </instancedMesh>
     </group>
@@ -304,7 +302,7 @@ const OrganicTree: React.FC<{
         </mesh>
       ))}
       <mesh geometry={vineGeo}>
-        <meshStandardMaterial color="#34d399" emissive="#10b981" emissiveIntensity={1.25} toneMapped={false} />
+        <meshStandardMaterial color="#3f4f38" roughness={0.9} />
       </mesh>
       {leaves.map((lf, i) => (
         <mesh key={i} position={lf.pos} scale={lf.s} castShadow receiveShadow>
@@ -314,8 +312,8 @@ const OrganicTree: React.FC<{
             normalMap={foliageTex.normalMap}
             roughnessMap={foliageTex.roughnessMap}
             color={i % 2 === 0 ? '#1b7a54' : '#268a5e'}
-            emissive="#064e3b"
-            emissiveIntensity={0.22}
+            emissive="#000000"
+            emissiveIntensity={0.0}
             roughness={0.86}
           />
         </mesh>
@@ -474,26 +472,19 @@ const FantasyPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ 
   });
 
   if (!isActive) {
-    if (p.kind === 'bramble') return null;
-    return (
-      <group ref={meshRef} position={p.pos}>
-        <lineSegments geometry={edgeGeo}>
-          <lineBasicMaterial color="#f5b942" transparent opacity={0.32} />
-        </lineSegments>
-      </group>
-    );
+    return null;
   }
 
   if (p.kind === 'vineAnchor') {
     return (
       <group ref={meshRef} position={p.pos}>
         <mesh ref={pulseRef}>
-          <dodecahedronGeometry args={[0.56, 0]} />
-          <meshStandardMaterial color="#34d399" emissive="#10b981" emissiveIntensity={2.8} toneMapped={false} />
+          <dodecahedronGeometry args={[0.42, 0]} />
+          <meshStandardMaterial color="#596b4d" roughness={0.82} />
         </mesh>
         <mesh>
-          <torusGeometry args={[0.78, 0.075, 8, 26]} />
-          <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={2.4} toneMapped={false} />
+          <torusGeometry args={[0.58, 0.055, 8, 24]} />
+          <meshStandardMaterial color="#8a7450" roughness={0.72} metalness={0.25} />
         </mesh>
       </group>
     );
@@ -587,18 +578,14 @@ const FantasyPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ 
       </mesh>
       <mesh position={[0, p.size[1] * 0.5 + 0.025, p.size[2] * 0.48]}>
         <boxGeometry args={[p.size[0] + 0.06, 0.09, 0.22]} />
-        <meshStandardMaterial color="#15805b" emissive="#059669" emissiveIntensity={0.45} roughness={0.85} />
+        <meshStandardMaterial color="#595b57" roughness={0.92} />
       </mesh>
       <mesh position={[0, p.size[1] * 0.5 + 0.025, -p.size[2] * 0.48]}>
         <boxGeometry args={[p.size[0] + 0.06, 0.09, 0.22]} />
-        <meshStandardMaterial color="#15805b" emissive="#059669" emissiveIntensity={0.45} roughness={0.85} />
+        <meshStandardMaterial color="#595b57" roughness={0.92} />
       </mesh>
       <mesh geometry={vineGeo}>
-        <meshStandardMaterial color="#34d399" emissive="#10b981" emissiveIntensity={1.6} toneMapped={false} />
-      </mesh>
-      <mesh position={[0, 0, p.size[2] * 0.51]}>
-        <boxGeometry args={[p.size[0] * 0.55, 0.12, 0.05]} />
-        <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={2.1} toneMapped={false} />
+        <meshStandardMaterial color="#46593f" roughness={0.86} />
       </mesh>
     </group>
   );

@@ -179,9 +179,9 @@ export const CombatVFXSystem: React.FC = () => {
             sparks.maxLife[idx] = 0.28 + Math.random() * 0.42;
             sparks.life[idx] = sparks.maxLife[idx];
 
-            if (ev.style === 'emerald') _col.set(k % 2 === 0 ? '#6ee7b7' : '#fde68a');
-            else if (ev.style === 'sync') _col.set(k % 2 === 0 ? '#67e8f9' : '#fbbf24');
-            else _col.set(k % 3 === 0 ? '#ffffff' : k % 3 === 1 ? '#ffd88a' : '#ff9436');
+            if (ev.style === 'emerald') _col.set(k % 2 === 0 ? '#e6d3b3' : '#ffbd69');
+            else if (ev.style === 'sync') _col.set(k % 2 === 0 ? '#fff4d9' : '#ff9b3d');
+            else _col.set(k % 3 === 0 ? '#fff4d9' : k % 3 === 1 ? '#ffc97a' : '#ff9b3d');
             sparkRef.current.setColorAt(idx, _col);
           }
         }
@@ -336,21 +336,18 @@ export const CombatVFXSystem: React.FC = () => {
       grp.visible = true;
       grp.position.set(sl.x, sl.y + 0.9, sl.z);
       grp.rotation.set(sl.isFlip ? sl.age * 7.5 : 0, sl.yaw, 0);
-      grp.scale.setScalar(0.96 + (1 - fade) * 0.22);
-      const colHex = sl.isSci ? '#38e8ff' : '#34d399';
-      mat.color.set(colHex);
-      mat.opacity = 0.28 * fade * fade;
+      grp.scale.setScalar(0.95 + (1 - fade) * 0.28);
+      mat.color.set('#cfd6de');
+      mat.opacity = 0.08 * fade * fade;
       const bodyMesh = grp.children[1] as THREE.Mesh | undefined;
       if (bodyMesh?.material) {
         const bm = bodyMesh.material as THREE.MeshBasicMaterial;
-        bm.color.set(sl.isSci ? '#22d3ee' : '#10b981');
-        bm.opacity = 0.22 * fade * fade;
+        bm.color.set('#c4ccd4');
+        bm.opacity = 0.06 * fade * fade;
       }
       const ringMesh = grp.children[2] as THREE.Mesh | undefined;
-      if (ringMesh?.material) {
-        const rm = ringMesh.material as THREE.MeshBasicMaterial;
-        rm.color.set(sl.isSci ? '#67e8f9' : '#fde68a');
-        rm.opacity = 0.26 * fade;
+      if (ringMesh) {
+        ringMesh.visible = false;
       }
     }
 
@@ -449,11 +446,10 @@ export const CombatVFXSystem: React.FC = () => {
             <spriteMaterial
               ref={(el) => { puffMatRefs.current[i] = el; }}
               map={puffTex}
-              color="#a5f3fc"
+              color="#cfd6de"
               transparent
-              opacity={0.32}
+              opacity={0.22}
               depthWrite={false}
-              blending={THREE.AdditiveBlending}
             />
           </sprite>
         ))}

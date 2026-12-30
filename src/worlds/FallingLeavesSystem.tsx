@@ -99,17 +99,17 @@ export const FallingLeavesSystem: React.FC<{
   useEffect(() => {
     const color = new THREE.Color();
     if (leafMeshRef.current) {
-      const leafColors = ['#2ca868', '#34d399', '#e5a23a', '#d96b27', '#ffd56b'];
+      const leafColors = ['#5b6b42', '#8b6d3f', '#7a4b2a', '#a37a42', '#646e4c'];
       for (let i = 0; i < COUNT; i++) {
-        color.set(leafColors[i % leafColors.length]).offsetHSL(0, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08);
+        color.set(leafColors[i % leafColors.length]).offsetHSL(0, (Math.random() - 0.5) * 0.06, (Math.random() - 0.5) * 0.06);
         leafMeshRef.current.setColorAt(i, color);
       }
       if (leafMeshRef.current.instanceColor) leafMeshRef.current.instanceColor.needsUpdate = true;
     }
     if (emberMeshRef.current) {
-      const emberColors = ['#38bdf8', '#7dd3fc', '#22d3ee', '#ff9436', '#fbbf24'];
+      const dustColors = ['#b8c4d0', '#9aa7b5', '#c8d1da', '#a5b1bd', '#cfd6de'];
       for (let i = 0; i < COUNT; i++) {
-        color.set(emberColors[i % emberColors.length]);
+        color.set(dustColors[i % dustColors.length]);
         emberMeshRef.current.setColorAt(i, color);
       }
       if (emberMeshRef.current.instanceColor) emberMeshRef.current.instanceColor.needsUpdate = true;
@@ -202,7 +202,7 @@ export const FallingLeavesSystem: React.FC<{
       sim.z[i] = lz;
 
       const fadeScale = st > 0 ? Math.max(0.01, 1.0 - Math.max(0, st - 0.8) / 1.0) : 1.0;
-      const sc = sim.scale[i] * fadeScale;
+      const sc = sim.scale[i] * fadeScale * (showEmbers ? 0.32 : 1.0);
 
       _dummy.position.set(lx, ly, lz);
       _dummy.rotation.set(sim.rotX[i], sim.rotY[i], sim.rotZ[i]);
@@ -219,27 +219,23 @@ export const FallingLeavesSystem: React.FC<{
 
   return (
     <group>
-      {/* Fantasy Curved 3D Falling Leaves */}
+      {/* Fantasy Natural Curved 3D Falling Leaves */}
       <instancedMesh ref={leafMeshRef} args={[leafGeo, undefined, COUNT]} frustumCulled={false}>
         <meshStandardMaterial
           color="#ffffff"
-          emissive="#8a4f1c"
-          emissiveIntensity={0.28}
-          roughness={0.72}
-          metalness={0.05}
+          roughness={0.86}
+          metalness={0.0}
           side={THREE.DoubleSide}
         />
       </instancedMesh>
 
-      {/* Sci-Fi Glowing Cyan-Amber Cyber-Embers & Data Motes */}
+      {/* Sci-Fi Subtle Airborne Mist & Dust Flecks */}
       <instancedMesh ref={emberMeshRef} args={[emberGeo, undefined, COUNT]} frustumCulled={false} visible={false}>
-        <meshStandardMaterial
-          color="#ffffff"
-          emissive="#38bdf8"
-          emissiveIntensity={1.65}
-          roughness={0.2}
-          metalness={0.8}
-          toneMapped={false}
+        <meshBasicMaterial
+          color="#b8c4d0"
+          transparent
+          opacity={0.28}
+          depthWrite={false}
         />
       </instancedMesh>
     </group>

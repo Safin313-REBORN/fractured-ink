@@ -19,8 +19,8 @@ interface LanternAnchor {
 }
 
 const POOL_SIZE = 6;
-const _tmpWarm = new THREE.Color('#ff9436');
-const _tmpAmber = new THREE.Color('#ffb259');
+const _tmpWarm = new THREE.Color('#ffd4a3');
+const _tmpAmber = new THREE.Color('#ffe0bc');
 
 const CONE_VERT = `
   varying vec2 vUv;
@@ -87,7 +87,7 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
   const motesRef = useRef<THREE.Points>(null);
 
   const warmConeGeo = useMemo(() => new THREE.CylinderGeometry(0.14, 1.35, 2.25, 16, 1, true), []);
-  const cyanHaloGeo = useMemo(() => new THREE.CylinderGeometry(0.12, 0.72, 0.95, 14, 1, true), []);
+  void cyanHaloMatsRef;
 
   // Curved iron swan-neck bracket geometry shared across Fantasy post lanterns
   const armCurveGeo = useMemo(() => {
@@ -174,9 +174,8 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
       armCurveGeo.dispose();
       motesGeo.dispose();
       warmConeGeo.dispose();
-      cyanHaloGeo.dispose();
     };
-  }, [armCurveGeo, motesGeo, warmConeGeo, cyanHaloGeo]);
+  }, [armCurveGeo, motesGeo, warmConeGeo]);
 
   // Scratch array for sorting nearest active lanterns without allocating every frame
   const rankedRef = useRef<{ idx: number; distSq: number }[]>([]);
@@ -201,22 +200,18 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
 
       const mat = bulbMatsRef.current[i];
       if (mat) {
-        mat.emissiveIntensity = (l.variant === 'sky' ? 2.4 : 2.9) * fl;
+        mat.emissiveIntensity = (l.variant === 'sky' ? 1.4 : 1.75) * fl;
       }
       const sp = spriteRefs.current[i];
       if (sp) {
-        const baseScale = l.variant === 'sky' ? 1.85 : l.variant === 'post' ? 2.15 : 1.75;
-        const sc = baseScale * (0.94 + (fl - 1.0) * 1.4);
+        const baseScale = l.variant === 'sky' ? 1.35 : l.variant === 'post' ? 1.55 : 1.25;
+        const sc = baseScale * (0.96 + (fl - 1.0) * 1.1);
         sp.scale.set(sc, sc, 1);
       }
       const cm = coneMatsRef.current[i];
       if (cm) {
-        const baseCone = l.variant === 'post' ? 0.16 : 0.11;
+        const baseCone = l.variant === 'post' ? 0.055 : 0.04;
         cm.uniforms.uOpacity.value = baseCone * fl * volScale;
-      }
-      const ch = cyanHaloMatsRef.current[i];
-      if (ch) {
-        ch.uniforms.uOpacity.value = 0.13 * (0.95 + Math.sin(t * 2.4 + l.phase) * 0.05) * volScale;
       }
 
       if (active && l.variant !== 'sky') {
@@ -258,7 +253,7 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
       const dist = Math.sqrt(entry.distSq);
       const fade = dist > 18 ? Math.max(0, 1 - (dist - 18) / 8) : 1.0;
       // Stronger warm intensity on matte Fantasy stone/grass so inviting amber pools pop clearly!
-      const baseInt = curReality === 'FANTASY' ? 28.0 : 17.5;
+      const baseInt = curReality === 'FANTASY' ? 16.0 : 12.0;
       light.intensity = baseInt * fl * fade;
       light.color.copy(_tmpWarm).lerp(_tmpAmber, (fl - 0.94) / 0.12);
     }
@@ -276,9 +271,9 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
           ref={(el) => {
             poolRefs.current[i] = el;
           }}
-          color="#ff9436"
+          color="#ffd4a3"
           intensity={0}
-          distance={16}
+          distance={14}
           decay={2}
         />
       ))}
@@ -380,21 +375,16 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
                 </mesh>
                 <mesh position={[0.24, 2.22, 0]} castShadow>
                   <boxGeometry args={[0.62, 0.08, 0.18]} />
-                  <meshStandardMaterial color="#162130" metalness={0.9} roughness={0.28} />
+                  <meshStandardMaterial color="#2a313a" metalness={0.82} roughness={0.38} />
                 </mesh>
-                {/* Thin cyan telemetry strip on top hood */}
-                <mesh position={[0.28, 2.27, 0]}>
-                  <boxGeometry args={[0.42, 0.025, 0.05]} />
-                  <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={2.0} toneMapped={false} />
-                </mesh>
-                {/* Warm-amber sodium beacon glass core */}
+                {/* Warm-amber incandescent streetlamp diffuser core */}
                 <mesh position={[0, 1.84, 0]}>
                   <cylinderGeometry args={[0.105, 0.105, 0.36, 8]} />
                   <meshStandardMaterial
                     ref={(el) => { bulbMatsRef.current[i] = el; }}
-                    color="#ffe3b5"
-                    emissive="#ff9436"
-                    emissiveIntensity={2.9}
+                    color="#fff0dc"
+                    emissive="#ffd4a3"
+                    emissiveIntensity={1.75}
                     toneMapped={false}
                   />
                 </mesh>
@@ -409,15 +399,15 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
             >
               <spriteMaterial
                 map={puffTex}
-                color="#ff9c42"
+                color="#ffd4a3"
                 transparent
-                opacity={0.42}
+                opacity={0.18}
                 depthWrite={false}
                 blending={THREE.AdditiveBlending}
               />
             </sprite>
 
-            {/* Volumetric Warm Amber Downward Scatter Cone (synced to candle flicker!) */}
+            {/* Subtle Natural Tungsten Downward Lamp-Cone */}
             {volumetricFog !== 'off' && (
               <mesh
                 geometry={warmConeGeo}
@@ -430,32 +420,8 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
                   vertexShader={CONE_VERT}
                   fragmentShader={CONE_FRAG}
                   uniforms={{
-                    uColor: { value: new THREE.Color('#ff9436') },
-                    uOpacity: { value: l.variant === 'post' ? 0.16 : 0.11 },
-                  }}
-                  transparent
-                  depthWrite={false}
-                  side={THREE.DoubleSide}
-                  blending={THREE.AdditiveBlending}
-                />
-              </mesh>
-            )}
-
-            {/* Subtle Cyan Top-Hood Volumetric Scatter Halo on Sci-Fi Streetlamps */}
-            {!isFan && volumetricFog !== 'off' && (
-              <mesh
-                geometry={cyanHaloGeo}
-                position={[0.28, 2.74, 0]}
-                rotation={[Math.PI, 0, 0]}
-                renderOrder={3}
-              >
-                <shaderMaterial
-                  ref={(el) => { cyanHaloMatsRef.current[i] = el; }}
-                  vertexShader={CONE_VERT}
-                  fragmentShader={CONE_FRAG}
-                  uniforms={{
-                    uColor: { value: new THREE.Color('#00e5ff') },
-                    uOpacity: { value: 0.13 },
+                    uColor: { value: new THREE.Color('#ffd4a3') },
+                    uOpacity: { value: l.variant === 'post' ? 0.055 : 0.04 },
                   }}
                   transparent
                   depthWrite={false}
