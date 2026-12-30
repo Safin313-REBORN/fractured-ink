@@ -51,8 +51,8 @@ const RIPPLE_FRAG = `
     float r3 = rippleLayer(tiledUv, 11.4, 0.78, 29.3);
     float ripple = (r1 + r2 * 0.8 + r3 * 0.55) * puddle * uIntensity;
 
-    vec3 tint = vec3(0.796, 0.835, 0.882); // neutral #cbd5e1 raindrop ring highlight
-    float alpha = clamp(ripple * 0.22, 0.0, 0.16);
+    vec3 tint = vec3(0.76, 0.80, 0.85);
+    float alpha = clamp(ripple * 0.11, 0.0, 0.065);
     gl_FragColor = vec4(tint, alpha);
   }
 `;
@@ -177,7 +177,11 @@ export const WetPuddleReflectors: React.FC<{ platforms: PlatformBox[] }> = ({ pl
           roughnessMap={roughTex}
           alphaMap={maskTex}
           transparent
-          opacity={weather === 'light' ? 0.56 : 0.84}
+          opacity={
+            isSciFi
+              ? (weather === 'light' ? 0.52 : 0.78)
+              : (weather === 'light' ? 0.36 : 0.54)
+          }
           color={isSciFi ? '#9cb6cc' : '#a8b8a8'}
           metalness={isSciFi ? 0.45 : 0.25}
           polygonOffset

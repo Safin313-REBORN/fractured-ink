@@ -11,6 +11,7 @@ import {
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { PlatformBox, physicsState } from '../core/PhysicsState';
 import { CLOUD_TEXTURE_URL, usePBRMaterialSet } from './PBRTextureLoader';
+import { PH_MODELS, PHProp } from './PolyHavenProps';
 
 function makeHoloBillboardTexture(title: string, subtitle: string, accent: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -68,7 +69,7 @@ const SciFiSkylineAndBillboards: React.FC = () => {
   return (
     <group>
       {towers.map((t, i) => (
-        <group key={i} position={[t.x, t.h * 0.5 - 6.8, t.z]}>
+        <group key={i} position={[t.x, t.h * 0.5 - 7.8, t.z]}>
           <mesh>
             <boxGeometry args={[t.w, t.h, t.w]} />
             <meshStandardMaterial
@@ -76,9 +77,14 @@ const SciFiSkylineAndBillboards: React.FC = () => {
               normalMap={carbonTex.normalMap}
               roughnessMap={carbonTex.roughnessMap}
               metalnessMap={carbonTex.metalnessMap}
-              metalness={0.85}
-              roughness={0.6}
+              metalness={0.72}
+              roughness={0.68}
             />
+          </mesh>
+          {/* Wide grounded foundation plinth seated into wet asphalt */}
+          <mesh position={[0, -t.h * 0.5 + 1.8, 0]}>
+            <boxGeometry args={[t.w + 1.6, 4.0, t.w + 1.6]} />
+            <meshStandardMaterial color="#1a1f26" roughness={0.9} metalness={0.18} />
           </mesh>
           <mesh position={[0, 0, t.w * 0.51]}>
             <boxGeometry args={[0.18, t.h * 0.84, 0.06]} />
@@ -403,9 +409,36 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
             metalness={isWet ? 0.45 : 0.35}
           />
         </mesh>
-        <gridHelper args={[96, 40, '#343b44', '#232830']} position={[22, -6.72, -8]} />
-
         <ArchivistMonolith position={[chapter === 1 ? 39 : 46, 2.5, -7.2]} />
+
+        {/* Dynamic deck-seated Poly Haven photogrammetry clutter (ZERO hardcoded y=0 -> 0 sunk props!) */}
+        {platforms
+          .filter((p) => p.kind === 'solid' && (p.layer === 'shared' || p.layer === 'scifi-only') && p.size[0] >= 5.0)
+          .slice(0, 4)
+          .map((p, idx) => {
+            const topY = p.pos[1] + p.size[1] * 0.5;
+            const backZ = p.pos[2] - p.size[2] * 0.5 + 0.58;
+            const frontZ = p.pos[2] + p.size[2] * 0.5 - 0.58;
+            return (
+              <React.Fragment key={`clutter-${p.id}`}>
+                <PHProp
+                  url={PH_MODELS.barrier}
+                  height={0.95}
+                  position={[p.pos[0] + p.size[0] * 0.22, topY, backZ]}
+                  rotation={[0, (idx % 2 === 0 ? 1 : -1) * 0.08, 0]}
+                  scaleJitter={0.94 + (idx % 3) * 0.04}
+                />
+                <PHProp
+                  url={idx % 2 === 0 ? PH_MODELS.barrel : PH_MODELS.aircon}
+                  height={idx % 2 === 0 ? 0.92 : 0.78}
+                  position={[p.pos[0] - p.size[0] * 0.28, topY, idx % 2 === 0 ? backZ : frontZ]}
+                  rotation={[0, idx * 1.15, 0]}
+                  scaleJitter={0.96 + (idx % 2) * 0.06}
+                  tint={idx % 2 === 0 ? '#8b9298' : undefined}
+                />
+              </React.Fragment>
+            );
+          })}
       </group>
 
       {scifiPlatforms.map((p) => (
@@ -473,17 +506,17 @@ const SciFiPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ p,
     const hacked = Boolean(p.purified);
     return (
       <group ref={meshRef} position={p.pos}>
-        <mesh ref={pulseRef} castShadow>
-          <octahedronGeometry args={[0.42, 0]} />
+        {/* Real CC0 Poly Haven industrial utility box with tiny physical status LED */}
+        <PHProp url={PH_MODELS.utilityBox} height={1.05} position={[0, -0.5, 0]} rotation={[0, Math.PI * 0.12, 0]} />
+        <mesh position={[0, 0.18, 0.24]}>
+          <sphereGeometry args={[0.045, 10, 10]} />
           <meshStandardMaterial
-            color={hacked ? '#688f76' : '#c8a46b'}
-            emissive={hacked ? '#4f7a60' : '#b88e4e'}
-            emissiveIntensity={0.65}
-            metalness={0.55}
-            roughness={0.32}
+            color={hacked ? '#6fa07c' : '#c95c54'}
+            emissive={hacked ? '#568c64' : '#b8423a'}
+            emissiveIntensity={1.6}
           />
         </mesh>
-        <pointLight color={hacked ? '#8fb39a' : '#d6b680'} intensity={1.6} distance={4.5} />
+        <pointLight color={hacked ? '#8cb898' : '#d6998e'} intensity={1.1} distance={3.5} />
       </group>
     );
   }

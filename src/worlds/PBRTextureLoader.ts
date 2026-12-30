@@ -10,7 +10,8 @@ export type PBRSetKind =
   | 'fantasyCobble'
   | 'fantasyTerrain'
   | 'fantasyBark'
-  | 'fantasyFoliage';
+  | 'fantasyFoliage'
+  | 'roughLinen';
 
 export interface LoadedPBRSet {
   map: THREE.Texture;
@@ -20,48 +21,57 @@ export interface LoadedPBRSet {
   metalnessMap?: THREE.Texture;
 }
 
+/**
+ * Real photographed CC0 Poly Haven 1K PBR surface scans (local under /public/textures/ph/).
+ * Zero procedural plastic surfaces!
+ */
 const SET_URLS: Record<PBRSetKind, Record<string, string>> = {
   scifiMetal: {
-    map: '/textures/scifi_metal_albedo.png',
-    normalMap: '/textures/scifi_metal_normal.png',
-    roughnessMap: '/textures/scifi_metal_roughness.png',
-    aoMap: '/textures/scifi_metal_ao.png',
-    metalnessMap: '/textures/scifi_metal_metalness.png',
+    map: '/textures/ph/metal_plate/diff.jpg',
+    normalMap: '/textures/ph/metal_plate/nor.jpg',
+    roughnessMap: '/textures/ph/metal_plate/rough.jpg',
+    aoMap: '/textures/ph/metal_plate/ao.jpg',
   },
   scifiAsphalt: {
-    map: '/textures/scifi_asphalt_albedo.png',
-    normalMap: '/textures/scifi_asphalt_normal.png',
-    roughnessMap: '/textures/scifi_asphalt_roughness.png',
-    aoMap: '/textures/scifi_asphalt_ao.png',
+    map: '/textures/ph/asphalt_02/diff.jpg',
+    normalMap: '/textures/ph/asphalt_02/nor.jpg',
+    roughnessMap: '/textures/ph/asphalt_02/rough.jpg',
+    aoMap: '/textures/ph/asphalt_02/ao.jpg',
   },
   scifiCarbon: {
-    map: '/textures/scifi_carbon_albedo.png',
-    normalMap: '/textures/scifi_carbon_normal.png',
-    roughnessMap: '/textures/scifi_carbon_roughness.png',
-    metalnessMap: '/textures/scifi_carbon_metalness.png',
+    map: '/textures/ph/concrete_floor_worn_001/diff.jpg',
+    normalMap: '/textures/ph/concrete_floor_worn_001/nor.jpg',
+    roughnessMap: '/textures/ph/concrete_floor_worn_001/rough.jpg',
+    aoMap: '/textures/ph/concrete_floor_worn_001/ao.jpg',
   },
   fantasyCobble: {
-    map: '/textures/fantasy_cobble_albedo.png',
-    normalMap: '/textures/fantasy_cobble_normal.png',
-    roughnessMap: '/textures/fantasy_cobble_roughness.png',
-    aoMap: '/textures/fantasy_cobble_ao.png',
+    map: '/textures/ph/cobblestone_floor_08/diff.jpg',
+    normalMap: '/textures/ph/cobblestone_floor_08/nor.jpg',
+    roughnessMap: '/textures/ph/cobblestone_floor_08/rough.jpg',
+    aoMap: '/textures/ph/cobblestone_floor_08/ao.jpg',
   },
   fantasyTerrain: {
-    map: '/textures/fantasy_terrain_albedo.png',
-    normalMap: '/textures/fantasy_terrain_normal.png',
-    roughnessMap: '/textures/fantasy_terrain_roughness.png',
-    aoMap: '/textures/fantasy_terrain_ao.png',
+    map: '/textures/ph/forest_ground_04/diff.jpg',
+    normalMap: '/textures/ph/forest_ground_04/nor.jpg',
+    roughnessMap: '/textures/ph/forest_ground_04/rough.jpg',
+    aoMap: '/textures/ph/forest_ground_04/ao.jpg',
   },
   fantasyBark: {
-    map: '/textures/fantasy_bark_albedo.png',
-    normalMap: '/textures/fantasy_bark_normal.png',
-    roughnessMap: '/textures/fantasy_bark_roughness.png',
-    aoMap: '/textures/fantasy_bark_ao.png',
+    map: '/textures/ph/bark_brown_02/diff.jpg',
+    normalMap: '/textures/ph/bark_brown_02/nor.jpg',
+    roughnessMap: '/textures/ph/bark_brown_02/rough.jpg',
+    aoMap: '/textures/ph/bark_brown_02/ao.jpg',
   },
   fantasyFoliage: {
-    map: '/textures/fantasy_foliage_albedo.png',
-    normalMap: '/textures/fantasy_foliage_normal.png',
-    roughnessMap: '/textures/fantasy_foliage_roughness.png',
+    map: '/textures/ph/forest_ground_04/diff.jpg',
+    normalMap: '/textures/ph/forest_ground_04/nor.jpg',
+    roughnessMap: '/textures/ph/forest_ground_04/rough.jpg',
+  },
+  roughLinen: {
+    map: '/textures/ph/rough_linen/diff.jpg',
+    normalMap: '/textures/ph/rough_linen/nor.jpg',
+    roughnessMap: '/textures/ph/rough_linen/rough.jpg',
+    aoMap: '/textures/ph/rough_linen/ao.jpg',
   },
 };
 
@@ -69,9 +79,15 @@ export const CLOUD_TEXTURE_URL = '/textures/cloud_puff.png';
 export const PUDDLE_MASK_URL = '/textures/puddle_mask.png';
 export const PUDDLE_ROUGHNESS_URL = '/textures/puddle_roughness.png';
 
-// Preload all local PBR PNGs, cloud billow & puddle maps so Suspense streams everything before mount (0 404s, 0 external CDNs)
+// Preload local Poly Haven CC0 scans once (zero external CDN requests)
+const preloadedUrls = new Set<string>();
 Object.values(SET_URLS).forEach((entry) => {
-  Object.values(entry).forEach((url) => useTexture.preload(url));
+  Object.values(entry).forEach((url) => {
+    if (!preloadedUrls.has(url)) {
+      preloadedUrls.add(url);
+      useTexture.preload(url);
+    }
+  });
 });
 useTexture.preload(CLOUD_TEXTURE_URL);
 useTexture.preload(PUDDLE_MASK_URL);
@@ -93,24 +109,20 @@ function configureTiledClone(
   tex.repeat.set(rx, ry);
   tex.anisotropy = Math.min(16, maxAniso);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  if (isAO) {
-    // Critical Three.js r152+/0.169 setting: sample aoMap from default UV channel 0!
-    tex.channel = 0;
-  }
+  if (isAO) tex.channel = 0;
   tex.needsUpdate = true;
   return tex;
 }
 
 /**
- * Loads a cached, metric-tiled PBR texture set from /public/textures/ with
- * RepeatWrapping, anisotropy=16 (clamped to device max), SRGB albedo, and channel-0 aoMap.
+ * Loads a cached, metric-tiled real Poly Haven CC0 1K PBR scan set with
+ * RepeatWrapping, anisotropy=16, SRGB albedo, and channel-0 aoMap.
  */
 export function usePBRMaterialSet(kind: PBRSetKind, repeatX = 1, repeatY = 1): LoadedPBRSet {
   const { gl } = useThree();
   const maxAniso = gl.capabilities.getMaxAnisotropy();
   const baseMaps = useTexture(SET_URLS[kind]) as Record<string, THREE.Texture>;
 
-  // Quantize repeat to 0.5 increments to maximize cache sharing across similar platforms
   const qx = Math.max(0.5, Math.round(repeatX * 2) / 2);
   const qy = Math.max(0.5, Math.round(repeatY * 2) / 2);
   const key = `${kind}:${qx}x${qy}`;

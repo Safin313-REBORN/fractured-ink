@@ -13,8 +13,8 @@ const HALF_SPAN = 15.0; // 30m x 30m player-centered rain volume
 
 // Crossed X-quad streak so rain stays crisp from every 360° camera angle
 function buildRainStreakGeometry(): THREE.BufferGeometry {
-  const w = 0.0058;
-  const h = 0.68;
+  const w = 0.0032;
+  const h = 0.56;
   const pos = new Float32Array([
     -w, 0, 0,  w, 0, 0,  w, h, 0,   -w, h, 0,
      0, 0, -w, 0, 0, w,  0, h, w,    0, h, -w,
@@ -136,10 +136,10 @@ export const RainWeatherSystem: React.FC<{ platforms: PlatformBox[] }> = ({ plat
 
     const activeDrops =
       curReality === 'SCIFI'
-        ? (curWeather === 'light' ? 1200 : 2800)
+        ? (curWeather === 'light' ? 900 : 1900)
         : curReality === 'SYNC'
-          ? (curWeather === 'light' ? 750 : 1400)
-          : (curWeather === 'light' ? 180 : 380);
+          ? (curWeather === 'light' ? 400 : 800)
+          : 0; // Fantasy uses crisp after-the-rain dampness with zero distracting rain dashes!
 
     const speedMult = curReality === 'FANTASY' ? 0.72 : 1.0;
     const windX = 3.6 * speedMult;
@@ -233,27 +233,21 @@ export const RainWeatherSystem: React.FC<{ platforms: PlatformBox[] }> = ({ plat
 
   return (
     <group>
-      {/* 3D Slanted Rain Streaks */}
+      {/* 3D Slanted Rain Streaks (razor-thin translucent streaks) */}
       <instancedMesh ref={rainRef} args={[streakGeo, undefined, MAX_RAIN]} frustumCulled={false}>
         <meshBasicMaterial
-          color="#ffffff"
+          color="#d4dce4"
           transparent
-          opacity={weather === 'light' ? 0.08 : 0.13}
+          opacity={weather === 'light' ? 0.05 : 0.085}
           depthWrite={false}
           side={THREE.DoubleSide}
         />
       </instancedMesh>
 
-      {/* Micro Ground Splash Impact Rings (subtle realistic water impact) */}
-      <instancedMesh ref={splashRef} args={[undefined, undefined, SPLASH_COUNT]} frustumCulled={false}>
+      {/* Micro Ground Splash Impact Rings hidden so water belongs strictly to the wet ground! */}
+      <instancedMesh ref={splashRef} args={[undefined, undefined, SPLASH_COUNT]} frustumCulled={false} visible={false}>
         <ringGeometry args={[0.88, 1.0, 16]} />
-        <meshBasicMaterial
-          color="#cbd5e1"
-          transparent
-          opacity={weather === 'light' ? 0.03 : 0.05}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
+        <meshBasicMaterial color="#cbd5e1" transparent opacity={0.0} depthWrite={false} />
       </instancedMesh>
 
       {/* Subtle Low Rain-Mist Spray */}

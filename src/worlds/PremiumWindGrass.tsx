@@ -192,7 +192,7 @@ export const PremiumWindGrass: React.FC<{
            // Natural root-to-tip ambient shade + warm dusk/lantern backlit tip translucency
            float rootAO = mix(0.45, 1.15, vBladeTip);
            diffuseColor.rgb *= rootAO;
-           totalEmissiveRadiance += vec3(0.32, 0.20, 0.07) * pow(max(0.0001, vBladeTip), 2.4);`
+           totalEmissiveRadiance += vec3(0.08, 0.06, 0.02) * pow(max(0.0001, vBladeTip), 2.4);`
         );
     };
 

@@ -201,11 +201,11 @@ export function applyRayanCyberpunkPBR(root: THREE.Object3D) {
       mat.roughness = 0.14;
       injectFresnelRim(mat, '#cad6e4', 0.18, 'rayan-rim-visor');
     } else {
-      mat.color.set('#363c44');
+      mat.color.set('#48505a');
       mat.emissive.set('#000000');
       mat.emissiveIntensity = 0.0;
-      mat.metalness = 0.32;
-      mat.roughness = 0.58;
+      mat.metalness = 0.45;
+      mat.roughness = 0.42;
       injectFresnelRim(mat, '#cad6e4', 0.14, 'rayan-rim-armor');
     }
     mat.needsUpdate = true;

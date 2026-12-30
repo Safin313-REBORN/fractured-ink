@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { physicsState } from '../core/PhysicsState';
+import { usePBRMaterialSet } from '../worlds/PBRTextureLoader';
 
 interface ClothSimMeshProps {
   /** Local attachment offset relative to character origin (feet at y=0, forward=+Z) */
@@ -60,6 +61,7 @@ export const ClothSimMesh: React.FC<ClothSimMeshProps> = ({
 }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const trimRef = useRef<THREE.Mesh>(null);
+  const linenTex = usePBRMaterialSet('roughLinen', 2, 2);
   const initializedRef = useRef(false);
   const lastXRef = useRef(0);
   const lastYRef = useRef(0);
@@ -86,8 +88,13 @@ export const ClothSimMesh: React.FC<ClothSimMeshProps> = ({
     const g = new THREE.BufferGeometry();
     const pos = new Float32Array(COUNT * 3);
     const norm = new Float32Array(COUNT * 3);
+    const uvs = new Float32Array(COUNT * 2);
     for (let i = 0; i < COUNT; i++) {
       norm[i * 3 + 2] = -1;
+      const r = Math.floor(i / COLS);
+      const c = i % COLS;
+      uvs[i * 2] = c / (COLS - 1);
+      uvs[i * 2 + 1] = r / (ROWS - 1);
     }
     const idx: number[] = [];
     for (let r = 0; r < ROWS - 1; r++) {
@@ -101,6 +108,7 @@ export const ClothSimMesh: React.FC<ClothSimMeshProps> = ({
     }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     g.setIndex(idx);
     return g;
   }, []);
@@ -321,6 +329,11 @@ export const ClothSimMesh: React.FC<ClothSimMeshProps> = ({
     <group>
       <mesh ref={meshRef} geometry={geometry} frustumCulled={false} castShadow>
         <meshStandardMaterial
+          map={linenTex.map}
+          normalMap={linenTex.normalMap}
+          roughnessMap={linenTex.roughnessMap}
+          aoMap={linenTex.aoMap}
+          aoMapIntensity={0.65}
           color={color}
           emissive={emissive}
           emissiveIntensity={emissiveIntensity}

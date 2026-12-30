@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { isLayerActive, PlatformBox, physicsState } from '../core/PhysicsState';
 import { CLOUD_TEXTURE_URL, usePBRMaterialSet } from './PBRTextureLoader';
+import { PH_MODELS, PHProp } from './PolyHavenProps';
 
 interface LanternAnchor {
   id: string;
@@ -75,7 +76,6 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
 
   const barkTex = usePBRMaterialSet('fantasyBark', 1, 2);
   const cobbleTex = usePBRMaterialSet('fantasyCobble', 1, 1);
-  const carbonTex = usePBRMaterialSet('scifiCarbon', 1, 2);
   const puffTex = useTexture(CLOUD_TEXTURE_URL);
 
   const bulbMatsRef = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
@@ -360,31 +360,16 @@ export const DuskLanterns: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
                 </>
               )
             ) : (
-              /* Sci-Fi 2.35m Cantilevered Carbon-Fiber Warm-Amber Street Lantern */
+              /* Real CC0 Poly Haven street_lamp_01 with subtle warm 2200K tungsten diffuser */
               <>
-                <mesh position={[0, 1.12, 0]} castShadow receiveShadow>
-                  <boxGeometry args={[0.11, 2.24, 0.11]} />
-                  <meshStandardMaterial
-                    map={carbonTex.map}
-                    normalMap={carbonTex.normalMap}
-                    roughnessMap={carbonTex.roughnessMap}
-                    metalnessMap={carbonTex.metalnessMap}
-                    metalness={0.86}
-                    roughness={0.4}
-                  />
-                </mesh>
-                <mesh position={[0.24, 2.22, 0]} castShadow>
-                  <boxGeometry args={[0.62, 0.08, 0.18]} />
-                  <meshStandardMaterial color="#2a313a" metalness={0.82} roughness={0.38} />
-                </mesh>
-                {/* Warm-amber incandescent streetlamp diffuser core */}
-                <mesh position={[0, 1.84, 0]}>
-                  <cylinderGeometry args={[0.105, 0.105, 0.36, 8]} />
+                <PHProp url={PH_MODELS.streetLamp} height={2.95} position={[0, 0, 0]} rotation={[0, Math.PI * 0.5, 0]} />
+                <mesh position={[0, 2.55, 0]}>
+                  <sphereGeometry args={[0.09, 10, 10]} />
                   <meshStandardMaterial
                     ref={(el) => { bulbMatsRef.current[i] = el; }}
                     color="#fff0dc"
-                    emissive="#ffd4a3"
-                    emissiveIntensity={1.75}
+                    emissive="#ffbe7a"
+                    emissiveIntensity={1.65}
                     toneMapped={false}
                   />
                 </mesh>

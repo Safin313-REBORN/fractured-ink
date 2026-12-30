@@ -10,6 +10,7 @@ import {
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { PlatformBox, physicsState } from '../core/PhysicsState';
 import { CLOUD_TEXTURE_URL, usePBRMaterialSet } from './PBRTextureLoader';
+import { getBotanicalBranchTexture, PH_MODELS, PHProp } from './PolyHavenProps';
 import { PremiumWindGrass } from './PremiumWindGrass';
 
 /** Deterministic PRNG so instanced ground scatter stays 100% stable across reloads */
@@ -188,7 +189,47 @@ const FantasyGroundScatter: React.FC<{ platforms: PlatformBox[] }> = ({ platform
 
   return (
     <group>
-      <instancedMesh ref={rockRef} args={[undefined, undefined, 160]} castShadow receiveShadow>
+      {/* Real CC0 Poly Haven photogrammetry boulders, shrubs & weathered tree stumps */}
+      {[
+        [-8, -11, 2.2, 0.4], [2, -12, 1.9, 1.8], [12, -10.5, 2.5, 2.9], [22, -13, 2.1, 0.9],
+        [32, -11.5, 2.6, 4.1], [44, -12.5, 2.3, 1.2], [8, 10.5, 1.8, 3.4], [26, 11, 2.1, 0.7],
+      ].map(([x, z, h, ry], i) => (
+        <PHProp
+          key={`bldr-${i}`}
+          url={PH_MODELS.boulder}
+          height={h}
+          position={[x, sampleValleyHeight(x, z) - 0.15, z]}
+          rotation={[0, ry, (i % 3 - 1) * 0.06]}
+          scaleJitter={0.9 + (i % 4) * 0.08}
+          tint="#9e9f95"
+        />
+      ))}
+      {[
+        [-5, -9.8, 1.15, 0.8], [6, -9.2, 1.05, 2.2], [16, -9.6, 1.25, 3.7],
+        [28, -9.4, 1.1, 1.4], [38, -9.8, 1.3, 5.1], [11, 9.2, 1.05, 0.5], [29, 9.6, 1.15, 2.8],
+      ].map(([x, z, h, ry], i) => (
+        <PHProp
+          key={`shrb-${i}`}
+          url={PH_MODELS.shrub}
+          height={h}
+          position={[x, sampleValleyHeight(x, z) - 0.05, z]}
+          rotation={[0, ry, 0]}
+          scaleJitter={0.88 + (i % 3) * 0.12}
+          tint="#8fa07c"
+        />
+      ))}
+      {[
+        [-2, -11.2, 1.1, 1.1], [19, -11.0, 1.25, 3.2], [35, -10.8, 1.05, 0.6],
+      ].map(([x, z, h, ry], i) => (
+        <PHProp
+          key={`stmp-${i}`}
+          url={PH_MODELS.stump}
+          height={h}
+          position={[x, sampleValleyHeight(x, z) - 0.08, z]}
+          rotation={[0, ry, 0.03]}
+        />
+      ))}
+      <instancedMesh ref={rockRef} args={[undefined, undefined, 160]} castShadow receiveShadow visible={false}>
         <dodecahedronGeometry args={[0.5, 1]} />
         <meshStandardMaterial
           map={rockTex.map}
@@ -196,28 +237,25 @@ const FantasyGroundScatter: React.FC<{ platforms: PlatformBox[] }> = ({ platform
           roughnessMap={rockTex.roughnessMap}
           aoMap={rockTex.aoMap}
           aoMapIntensity={0.85}
-          color="#6c7d73"
+          color="#6b6e65"
           roughness={0.96}
           metalness={0.0}
           envMapIntensity={0.35}
         />
       </instancedMesh>
-      <instancedMesh ref={fernRef} args={[undefined, undefined, 140]} castShadow receiveShadow>
+      <instancedMesh ref={fernRef} args={[undefined, undefined, 140]} castShadow receiveShadow visible={false}>
         <icosahedronGeometry args={[0.68, 1]} />
         <meshStandardMaterial
           map={foliageTex.map}
           normalMap={foliageTex.normalMap}
           roughnessMap={foliageTex.roughnessMap}
-          color="#247d58"
-          roughness={0.84}
+          color="#4b5a2e"
+          roughness={0.88}
         />
       </instancedMesh>
-      <instancedMesh ref={shroomRef} args={[undefined, undefined, 80]}>
+      <instancedMesh ref={shroomRef} args={[undefined, undefined, 80]} visible={false}>
         <coneGeometry args={[0.16, 0.2, 7]} />
-        <meshStandardMaterial
-          color="#a8987e"
-          roughness={0.86}
-        />
+        <meshStandardMaterial color="#8f836e" roughness={0.88} />
       </instancedMesh>
     </group>
   );
@@ -233,9 +271,9 @@ const OrganicTree: React.FC<{
   seed: number;
 }> = ({ position, height, seed }) => {
   const barkTex = usePBRMaterialSet('fantasyBark', 1.5, 3.0);
-  const foliageTex = usePBRMaterialSet('fantasyFoliage', 2.0, 2.0);
+  const branchTex = useMemo(() => getBotanicalBranchTexture(), []);
 
-  const { trunkGeo, limbGeos, vineGeo, leaves } = useMemo(() => {
+  const { trunkGeo, limbGeos, cards } = useMemo(() => {
     const lean = ((seed % 5) - 2) * 0.35;
     const tCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0, 0),
@@ -243,7 +281,7 @@ const OrganicTree: React.FC<{
       new THREE.Vector3(-lean * 0.25, height * 0.72, -0.15),
       new THREE.Vector3(lean * 0.3, height, 0.1),
     ]);
-    const tGeo = new THREE.TubeGeometry(tCurve, 14, 0.56 + (seed % 2) * 0.16, 9, false);
+    const tGeo = new THREE.TubeGeometry(tCurve, 14, 0.48 + (seed % 2) * 0.14, 9, false);
 
     const limbs = [0, 1, 2, 3].map((li) => {
       const ang = (li * Math.PI) / 2 + seed * 0.65;
@@ -255,27 +293,31 @@ const OrganicTree: React.FC<{
         new THREE.Vector3(Math.cos(ang) * rOut, startH + 1.9, Math.sin(ang) * rOut),
       ]);
       return {
-        geo: new THREE.TubeGeometry(lCurve, 10, 0.22, 6, false),
+        geo: new THREE.TubeGeometry(lCurve, 10, 0.18, 6, false),
         tip: [Math.cos(ang) * rOut, startH + 2.0, Math.sin(ang) * rOut] as [number, number, number],
       };
     });
 
-    const vCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(1.8, height * 0.78, 0.5),
-      new THREE.Vector3(2.1, height * 0.56, 0.9),
-      new THREE.Vector3(1.75, height * 0.38, 0.6),
-    ]);
-    const vGeo = new THREE.TubeGeometry(vCurve, 12, 0.045, 5, false);
-
-    const leafClusters = [
-      { pos: [0, height + 0.55, 0] as [number, number, number], s: [3.2, 2.0, 3.0] as [number, number, number] },
-      ...limbs.map((l) => ({
-        pos: l.tip,
-        s: [2.1, 1.35, 2.0] as [number, number, number],
-      })),
+    // 22 crossed alpha-cutout botanical foliage cards (ZERO glossy blob spheres!)
+    const centers: [number, number, number][] = [
+      [0, height + 0.5, 0],
+      ...limbs.map((l) => l.tip),
     ];
+    const cardList: Array<{ pos: [number, number, number]; rot: [number, number, number]; s: number }> = [];
+    centers.forEach((c, ci) => {
+      for (let k = 0; k < 4; k++) {
+        const yaw = (k * Math.PI) / 2 + seed * 0.7 + ci * 0.5;
+        const tilt = 0.25 + ((k + ci) % 3) * 0.22;
+        const offR = 0.45 + (k % 2) * 0.35;
+        cardList.push({
+          pos: [c[0] + Math.cos(yaw) * offR, c[1] + ((k % 2) - 0.5) * 0.6, c[2] + Math.sin(yaw) * offR],
+          rot: [tilt, yaw, (k % 2 === 0 ? 1 : -1) * 0.18],
+          s: (ci === 0 ? 4.4 : 3.4) + ((seed + k) % 3) * 0.35,
+        });
+      }
+    });
 
-    return { trunkGeo: tGeo, limbGeos: limbs, vineGeo: vGeo, leaves: leafClusters };
+    return { trunkGeo: tGeo, limbGeos: limbs, cards: cardList };
   }, [height, seed]);
 
   return (
@@ -288,7 +330,7 @@ const OrganicTree: React.FC<{
           aoMap={barkTex.aoMap}
           aoMapIntensity={0.85}
           roughness={0.95}
-          metalness={0.05}
+          metalness={0.02}
         />
       </mesh>
       {limbGeos.map((l, i) => (
@@ -301,20 +343,15 @@ const OrganicTree: React.FC<{
           />
         </mesh>
       ))}
-      <mesh geometry={vineGeo}>
-        <meshStandardMaterial color="#3f4f38" roughness={0.9} />
-      </mesh>
-      {leaves.map((lf, i) => (
-        <mesh key={i} position={lf.pos} scale={lf.s} castShadow receiveShadow>
-          <icosahedronGeometry args={[1, 2]} />
+      {cards.map((cd, i) => (
+        <mesh key={i} position={cd.pos} rotation={cd.rot} castShadow receiveShadow>
+          <planeGeometry args={[cd.s, cd.s]} />
           <meshStandardMaterial
-            map={foliageTex.map}
-            normalMap={foliageTex.normalMap}
-            roughnessMap={foliageTex.roughnessMap}
-            color={i % 2 === 0 ? '#1b7a54' : '#268a5e'}
-            emissive="#000000"
-            emissiveIntensity={0.0}
+            map={branchTex}
+            alphaTest={0.45}
+            side={THREE.DoubleSide}
             roughness={0.86}
+            metalness={0.0}
           />
         </mesh>
       ))}

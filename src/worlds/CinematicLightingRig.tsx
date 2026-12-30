@@ -5,50 +5,48 @@ import * as THREE from 'three';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { physicsState } from '../core/PhysicsState';
 
-const ENV_FOREST_URL = '/textures/env_forest.hdr';
-const ENV_NIGHT_URL = '/textures/env_night.hdr';
+const SKY_FANTASY_URL = '/textures/ph/skies/qwantani_dusk_2_puresky_2k.hdr';
+const SKY_SCIFI_URL = '/textures/ph/skies/kloppenheim_02_puresky_2k.hdr';
 
-useEnvironment.preload({ files: ENV_FOREST_URL });
-useEnvironment.preload({ files: ENV_NIGHT_URL });
+useEnvironment.preload({ files: SKY_FANTASY_URL });
+useEnvironment.preload({ files: SKY_SCIFI_URL });
 
-// Natural physical daylight/twilight bounce colors (zero neon accent lights!)
-const _fanSky = new THREE.Color('#8fa3ba');
-const _fanGround = new THREE.Color('#3e3b34');
-const _fanSun = new THREE.Color('#f2d7b6');
-const _fanOffset = new THREE.Vector3(26, 14, 14);
+// "One strong light, everything else weak": strong directional sun/moon, restrained fill
+const _fanSky = new THREE.Color('#7f92a8');
+const _fanGround = new THREE.Color('#3a352e');
+const _fanSun = new THREE.Color('#ffd9ad');
+const _fanOffset = new THREE.Vector3(28, 10, -18);
 
-const _sciSky = new THREE.Color('#66768a');
-const _sciGround = new THREE.Color('#262a30');
-const _sciSun = new THREE.Color('#cfd9e6');
-const _sciOffset = new THREE.Vector3(-22, 16, 14);
+const _sciSky = new THREE.Color('#526278');
+const _sciGround = new THREE.Color('#1a1e24');
+const _sciSun = new THREE.Color('#c4d4e8');
+const _sciOffset = new THREE.Vector3(-24, 14, -18);
 
-const _syncSky = new THREE.Color('#7c8da0');
-const _syncGround = new THREE.Color('#323230');
-const _syncSun = new THREE.Color('#e0d6cc');
-const _syncOffset = new THREE.Vector3(20, 15, 14);
+const _syncSky = new THREE.Color('#6a7a8f');
+const _syncGround = new THREE.Color('#2c2a28');
+const _syncSun = new THREE.Color('#e6d7c5');
+const _syncOffset = new THREE.Vector3(22, 12, -18);
 
-const _curOffset = new THREE.Vector3(-22, 16, 14);
+const _curOffset = new THREE.Vector3(-24, 14, -18);
 
 /**
- * Physical Natural Lighting Rig:
- *   - Realistic twilight sky/ground hemisphere bounce
- *   - Texel-snapped directional sun (Fantasy) / moonlight (Sci-Fi) with 2048px soft shadows
- *   - Balanced local Poly Haven HDRI IBL reflections
- *   - ZERO neon cyan/magenta/emerald artificial point lights!
+ * Photographed Sky & One-Strong-Light Physical Rig:
+ *   - Uses the exact same real 2K Poly Haven HDRI photo for BOTH scene.background AND scene.environment!
+ *   - Fantasy: qwantani_dusk_2_puresky (soft dusk, sun 10°) + one strong warm evening sun (2.6)
+ *   - Sci-Fi:  kloppenheim_02_puresky (authentic real night sky) + crisp directional moonlight (1.85)
+ *   - Texel-snapped 2048px player-following soft shadow map.
  */
 export const CinematicLightingRig: React.FC = () => {
   const { scene } = useThree();
   const reality = usePhaseShiftStore((s) => s.reality);
 
-  const forestEnv = useEnvironment({ files: ENV_FOREST_URL });
-  const nightEnv = useEnvironment({ files: ENV_NIGHT_URL });
+  const fantasyEnv = useEnvironment({ files: SKY_FANTASY_URL });
+  const scifiEnv = useEnvironment({ files: SKY_SCIFI_URL });
 
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const keyLightRef = useRef<THREE.DirectionalLight>(null);
-  const lightningRef = useRef<THREE.DirectionalLight>(null);
-
   const keyTarget = useMemo(() => new THREE.Object3D(), []);
-  const envIntRef = useRef(0.52);
+  const envIntRef = useRef(0.38);
 
   useEffect(() => {
     scene.add(keyTarget);
@@ -60,9 +58,14 @@ export const CinematicLightingRig: React.FC = () => {
     };
   }, [scene, keyTarget]);
 
+  // Same real photographed HDRI fills sky, mirrors & environment light (balanced exposure!)
   useEffect(() => {
-    scene.environment = reality === 'FANTASY' ? forestEnv : nightEnv;
-  }, [scene, reality, forestEnv, nightEnv]);
+    const tex = reality === 'FANTASY' ? fantasyEnv : scifiEnv;
+    scene.environment = tex;
+    scene.background = tex;
+    scene.backgroundBlurriness = 0.02;
+    scene.backgroundIntensity = reality === 'FANTASY' ? 0.72 : 0.24;
+  }, [scene, reality, fantasyEnv, scifiEnv]);
 
   useFrame((_, rawDt) => {
     const dt = Math.min(0.05, rawDt);
@@ -71,14 +74,14 @@ export const CinematicLightingRig: React.FC = () => {
     const isFan = curReality === 'FANTASY';
     const isSync = curReality === 'SYNC';
 
-    const targetEnvInt = isFan ? 0.58 : isSync ? 0.55 : 0.52;
+    const targetEnvInt = isFan ? 0.44 : isSync ? 0.46 : 0.48;
     envIntRef.current += (targetEnvInt - envIntRef.current) * k;
     scene.environmentIntensity = envIntRef.current;
 
     if (hemiRef.current) {
       hemiRef.current.color.lerp(isFan ? _fanSky : isSync ? _syncSky : _sciSky, k);
       hemiRef.current.groundColor.lerp(isFan ? _fanGround : isSync ? _syncGround : _sciGround, k);
-      const tHemiInt = isFan ? 0.88 : isSync ? 0.84 : 0.82;
+      const tHemiInt = isFan ? 0.42 : isSync ? 0.44 : 0.46;
       hemiRef.current.intensity += (tHemiInt - hemiRef.current.intensity) * k;
     }
 
@@ -97,40 +100,31 @@ export const CinematicLightingRig: React.FC = () => {
     if (keyLightRef.current) {
       keyLightRef.current.position.set(sx + _curOffset.x, sy + _curOffset.y, sz + _curOffset.z);
       keyLightRef.current.color.lerp(isFan ? _fanSun : isSync ? _syncSun : _sciSun, k);
-      const tKeyInt = isFan ? 1.45 : isSync ? 1.35 : 1.25;
+      const tKeyInt = isFan ? 2.6 : isSync ? 2.4 : 2.35;
       keyLightRef.current.intensity += (tKeyInt - keyLightRef.current.intensity) * k;
-    }
-
-    // Occasional restrained overcast lightning flash during Sci-Fi storm
-    if (lightningRef.current) {
-      const cycle = physicsState.time % 14.0;
-      lightningRef.current.intensity = !isFan && cycle > 13.7 && cycle < 13.82 ? 1.6 : 0.0;
     }
   });
 
   return (
     <group>
-      <hemisphereLight ref={hemiRef} args={['#66768a', '#262a30', 0.7]} />
-      <ambientLight intensity={0.16} color="#dce2ea" />
+      <hemisphereLight ref={hemiRef} args={['#526278', '#1a1e24', 0.32]} />
 
       <directionalLight
         ref={keyLightRef}
-        position={[-22, 16, 14]}
-        intensity={1.25}
-        color="#cfd9e6"
+        position={[-24, 14, -18]}
+        intensity={1.85}
+        color="#c4d4e8"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
-        shadow-camera-left={-25}
-        shadow-camera-right={25}
-        shadow-camera-top={25}
-        shadow-camera-bottom={-25}
+        shadow-camera-left={-26}
+        shadow-camera-right={26}
+        shadow-camera-top={26}
+        shadow-camera-bottom={-26}
         shadow-camera-near={1}
-        shadow-camera-far={90}
+        shadow-camera-far={95}
       />
-
-      <directionalLight ref={lightningRef} position={[4, 26, -18]} intensity={0} color="#e2e8f0" />
     </group>
   );
 };

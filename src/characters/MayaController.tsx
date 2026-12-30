@@ -289,13 +289,18 @@ export const MayaController: React.FC = () => {
             <group position={[0, -0.82, 0]}>
               <primitive object={mayaNorm.wrapper} />
 
-              <mesh position={[0, 1.24, -0.18]} rotation={[0.25, 0, 0]}>
-                <cylinderGeometry args={[0.045, 0.028, 0.56, 8]} />
-                <meshStandardMaterial color="#1a1612" roughness={0.85} />
+              {/* Layered dark-brown hair cap, rear braided hair volume & fitted woven scarf */}
+              <mesh position={[0, 1.50, -0.015]} scale={[1.04, 0.94, 1.10]} castShadow>
+                <sphereGeometry args={[0.122, 16, 14]} />
+                <meshStandardMaterial color="#261c16" roughness={0.88} metalness={0.04} />
               </mesh>
-              <mesh position={[0, 1.12, 0]} rotation={[0.08, 0, -0.18]}>
-                <torusGeometry args={[0.175, 0.036, 8, 20]} />
-                <meshStandardMaterial color="#8a6840" roughness={0.84} />
+              <mesh position={[0, 1.24, -0.15]} rotation={[0.18, 0, 0]} castShadow>
+                <capsuleGeometry args={[0.036, 0.44, 6, 10]} />
+                <meshStandardMaterial color="#221812" roughness={0.88} metalness={0.04} />
+              </mesh>
+              <mesh position={[0, 1.16, 0]} rotation={[0.08, 0, -0.16]}>
+                <torusGeometry args={[0.162, 0.038, 8, 20]} />
+                <meshStandardMaterial color="#8a6840" roughness={0.86} />
               </mesh>
               <group position={[0.30, 0.88, 0.14]} rotation={[0.14, 0, -0.08]}>
                 <primitive object={worldStaff.group} />
