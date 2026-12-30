@@ -203,6 +203,13 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
           </group>
         ))}
 
+        {/* Deep cyberpunk grid abyss floor for true 3D vertical depth */}
+        <mesh position={[22, -6.8, -8]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[180, 120]} />
+          <meshStandardMaterial color="#040b16" emissive="#082f49" emissiveIntensity={0.25} roughness={0.5} metalness={0.75} />
+        </mesh>
+        <gridHelper args={[140, 56, '#0891b2', '#0c2338']} position={[22, -6.72, -8]} />
+
         {/* Rain streaks */}
         <points ref={rainRef} geometry={rainGeo}>
           <pointsMaterial color="#67e8f9" size={0.09} transparent opacity={0.45} />

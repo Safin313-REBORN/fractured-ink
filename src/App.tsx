@@ -17,7 +17,7 @@ import { FantasyWorld } from './worlds/FantasyWorld';
 import { SciFiWorld } from './worlds/SciFiWorld';
 
 /**
- * Isolated 3D Scene subtree — ONLY subscribes to `chapter` so 18Hz HUD updates
+ * Isolated 3D Scene subtree — ONLY subscribes to `runId` so 18Hz HUD updates
  * NEVER trigger React re-renders inside the 60 FPS WebGL Canvas!
  */
 const SceneContent: React.FC = () => {
@@ -30,11 +30,11 @@ const SceneContent: React.FC = () => {
   return (
     <>
       <DualLayerSync platforms={platforms} />
-      <SciFiWorld platforms={platforms} />
-      <FantasyWorld platforms={platforms} />
+      <SciFiWorld key={`scifi-${runId}`} platforms={platforms} />
+      <FantasyWorld key={`fan-${runId}`} platforms={platforms} />
       <RayanController />
       <MayaController />
-      <BossController />
+      <BossController key={`boss-${runId}`} />
     </>
   );
 };
@@ -53,15 +53,27 @@ export const App: React.FC = () => {
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#05080d', overflow: 'hidden' }}>
+      {/* Persistently mounted WebGL Canvas prevents THREE.WebGLRenderer Context Lost on screen switches! */}
+      <div
+        style={{
+          position: 'fixed',
+          inset: 0,
+          visibility: screen === 'play' ? 'visible' : 'hidden',
+          pointerEvents: screen === 'play' ? 'auto' : 'none',
+        }}
+      >
+        <Canvas
+          frameloop={screen === 'play' ? 'always' : 'demand'}
+          shadows={shadows}
+          dpr={highQuality ? [1, 1.5] : 1}
+          camera={{ fov: 48, near: 0.1, far: 180, position: [2, 5.5, 14.5] }}
+        >
+          <SceneContent />
+        </Canvas>
+      </div>
+
       {screen === 'play' && (
         <>
-          <Canvas
-            shadows={shadows}
-            dpr={highQuality ? [1, 1.5] : 1}
-            camera={{ fov: 48, near: 0.1, far: 160, position: [2, 5.5, 14.5] }}
-          >
-            <SceneContent />
-          </Canvas>
           <DualHUD />
           <DialogueBox />
           <LoreCodex />

@@ -124,11 +124,16 @@ export const BossController: React.FC = () => {
           <meshBasicMaterial color="#fbbf24" transparent opacity={0.72} side={THREE.DoubleSide} />
         </mesh>
 
-        {/* SCIFI Form: Obsidian-Cyan Armored Mech-Golem */}
+        {/* SCIFI Form: Obsidian-Cyan Armored Mech-Golem (high silhouette contrast) */}
         <group ref={scifiMeshRef}>
           <mesh castShadow>
             <boxGeometry args={[2.8, 3.0, 1.8]} />
-            <meshStandardMaterial color="#111827" metalness={0.9} roughness={0.2} />
+            <meshStandardMaterial color="#1f354e" metalness={0.78} roughness={0.28} />
+          </mesh>
+          {/* Glowing cyan shoulder rim bars for crisp silhouette against dark skyline */}
+          <mesh position={[0, 1.48, 0.92]}>
+            <boxGeometry args={[2.86, 0.14, 0.1]} />
+            <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={1.8} />
           </mesh>
           <mesh position={[0, 0.1, 0.96]}>
             <octahedronGeometry args={[0.72, 0]} />
@@ -137,7 +142,7 @@ export const BossController: React.FC = () => {
           {[-2.2, 2.2].map((ax, idx) => (
             <mesh key={idx} position={[ax, 0.2, 0.3]}>
               <boxGeometry args={[1.0, 1.9, 1.1]} />
-              <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.25} />
+              <meshStandardMaterial color="#213852" metalness={0.76} roughness={0.3} />
             </mesh>
           ))}
           <mesh position={[0, 1.9, 0]}>

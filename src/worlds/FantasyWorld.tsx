@@ -116,6 +116,12 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
           </mesh>
         ))}
 
+        {/* Deep twilight jade valley floor anchoring all ancient trees & mossy stone arches */}
+        <mesh position={[22, -6.8, -8]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[180, 120]} />
+          <meshStandardMaterial color="#0b241f" emissive="#064e3b" emissiveIntensity={0.28} roughness={0.95} />
+        </mesh>
+
         {/* Golden-emerald firefly embers */}
         <points ref={emberRef} geometry={emberGeo}>
           <pointsMaterial color="#fde68a" size={0.14} transparent opacity={0.82} />
