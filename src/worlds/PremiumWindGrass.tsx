@@ -146,7 +146,7 @@ export const PremiumWindGrass: React.FC<{
           '#include <begin_vertex>',
           `#include <begin_vertex>
            vBladeTip = uv.y;
-           float bendFactor = pow(max(0.0, uv.y), 2.0);
+           float bendFactor = max(0.0, uv.y) * max(0.0, uv.y);
            vec2 worldDisp = vec2(0.0);
            float pressDown = 0.0;
 
@@ -192,7 +192,7 @@ export const PremiumWindGrass: React.FC<{
            // Natural root-to-tip ambient shade + warm dusk/lantern backlit tip translucency
            float rootAO = mix(0.45, 1.15, vBladeTip);
            diffuseColor.rgb *= rootAO;
-           totalEmissiveRadiance += vec3(0.32, 0.20, 0.07) * pow(vBladeTip, 2.4);`
+           totalEmissiveRadiance += vec3(0.32, 0.20, 0.07) * pow(max(0.0001, vBladeTip), 2.4);`
         );
     };
 

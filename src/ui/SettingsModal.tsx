@@ -210,6 +210,32 @@ export const SettingsModal: React.FC = () => {
           </button>
         </div>
 
+        {/* Cinematic Post-FX */}
+        <div style={rowStyle}>
+          <div>
+            <div style={{ fontSize: '0.84rem', fontWeight: 600 }}>Cinematic Post-FX</div>
+            <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: '#94a3b8' }}>ACES filmic grade, shallow DoF, vignette &amp; 35mm grain</div>
+          </div>
+          <button
+            onClick={() => {
+              const next = settings.postFx === 'cinema' ? 'balanced' : settings.postFx === 'balanced' ? 'performance' : 'cinema';
+              updateSettings({ postFx: next });
+            }}
+            className="font-mono-tech"
+            style={{
+              cursor: 'pointer',
+              padding: '6px 12px',
+              borderRadius: '4px',
+              border: `1px solid ${settings.postFx === 'performance' ? '#475569' : settings.postFx === 'balanced' ? '#22d3ee' : '#f5b942'}`,
+              background: settings.postFx === 'performance' ? 'rgba(30,41,59,0.6)' : settings.postFx === 'balanced' ? 'rgba(34,211,238,0.2)' : 'rgba(245,185,66,0.2)',
+              color: settings.postFx === 'performance' ? '#94a3b8' : settings.postFx === 'balanced' ? '#e0f9ff' : '#fef3c7',
+              fontSize: '0.68rem',
+            }}
+          >
+            {settings.postFx.toUpperCase()}
+          </button>
+        </div>
+
         {/* Skip Tutorial Toggle */}
         <div style={rowStyle}>
           <div>

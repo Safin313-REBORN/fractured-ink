@@ -42,7 +42,7 @@ const DUSK_FRAG = `
 
     // Directional setting-sun afterglow pocket on low horizon
     vec3 sunDir = normalize(vec3(0.76, 0.10, -0.64));
-    float sunDot = max(0.0, dot(normalize(vDir), sunDir));
+    float sunDot = max(0.0001, dot(normalize(vDir), sunDir));
     float glow = pow(sunDot, 5.0) * smoothstep(-0.08, 0.32, 0.32 - abs(h - 0.04));
     float core = pow(sunDot, 42.0) * (1.0 - uSciFiMix * 0.4);
     col += vec3(1.0, 0.54, 0.26) * glow * 0.55;

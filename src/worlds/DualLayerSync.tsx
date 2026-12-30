@@ -27,7 +27,7 @@ const SHOCKWAVE_FRAG = `
 
   void main() {
     float alpha = (1.0 - uProgress) * 0.72;
-    float fresnel = pow(1.0 - abs(vNormal.z), 2.2);
+    float fresnel = pow(max(0.0001, 1.0 - abs(vNormal.z)), 2.2);
     float scan = sin(vUv.y * 85.0 + uTime * 28.0) * 0.5 + 0.5;
     vec3 scifiCol = mix(vec3(0.05, 0.65, 0.92), vec3(0.55, 0.97, 1.0), scan * 0.8 + fresnel);
     float ripple = sin(vUv.y * 24.0 - uTime * 10.0) * sin(vUv.x * 18.0 + uTime * 7.0);
@@ -48,6 +48,9 @@ const _pivot = new THREE.Vector3();
 const _desiredCam = new THREE.Vector3();
 const _camTarget = new THREE.Vector3();
 const _camLook = new THREE.Vector3();
+const _introCam = new THREE.Vector3();
+const _introLook = new THREE.Vector3();
+const _fwdAxis = new THREE.Vector3();
 
 /**
  * Analytical Ray-vs-AABB slab intersection (zero allocations)
@@ -165,7 +168,12 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
       }
     }
     if (!wasGrounded.current && s.grounded) {
-      audioEngine.sfxLand(store.reality, Math.abs(s.vel.y) / 14);
+      const impact = Math.abs(s.lastAirVelY || s.vel.y);
+      audioEngine.sfxLand(store.reality, impact / 14);
+      if (impact > 7.5) {
+        s.landImpactKick = Math.min(1.0, (impact - 6.0) / 10.0);
+        s.cameraShake = Math.max(s.cameraShake, Math.min(0.42, impact * 0.028));
+      }
       landRippleTimer.current = 0.42;
       if (landRippleRef.current) {
         landRippleRef.current.position.set(s.pos.x, s.pos.y + 0.04, s.pos.z);
@@ -210,17 +218,39 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
       }
     }
 
-    // === FULL 360° THIRD-PERSON ORBIT SPRING-ARM CAMERA (WITH WALL/FLOOR COLLISION!) ===
-    const shakeScale = store.settings.screenShake ? s.cameraShake * 0.32 : 0;
-    const shakeX = shakeScale > 0 ? (Math.random() - 0.5) * shakeScale : 0;
-    const shakeY = shakeScale > 0 ? (Math.random() - 0.5) * shakeScale : 0;
+    // === CINEMATIC 360° OVER-THE-SHOULDER CAMERA (BREATHING, BOB, DYNAMIC FOV, LENS KICK & INTRO PAN) ===
+    const tNow = s.time;
+    const shakeScale = store.settings.screenShake ? s.cameraShake : 0;
+    const shakeRotPitch = shakeScale > 0 ? Math.sin(tNow * 53.0) * shakeScale * 0.014 : 0;
+    const shakeRotRoll = shakeScale > 0 ? Math.cos(tNow * 47.0) * shakeScale * 0.022 : 0;
+    const shakeX = shakeScale > 0 ? Math.sin(tNow * 41.0) * shakeScale * 0.09 : 0;
+    const shakeY = shakeScale > 0 ? Math.cos(tNow * 59.0) * shakeScale * 0.07 : 0;
+
+    // 0.15s crisp Phase-Shift lens kick
+    const kickFrac = s.shiftKickTimer > 0 ? s.shiftKickTimer / 0.15 : 0;
+    const shiftRoll = kickFrac * 0.022 * (store.reality === 'FANTASY' ? -1 : 1);
+    const shiftZPunch = Math.sin(kickFrac * Math.PI) * 0.34;
+
+    // Dynamic FOV: 50° idle/walk -> 58° sprint/run -> 66° mid-air Phase-Shift / dash burst
     const perspCam = camera as THREE.PerspectiveCamera;
-    const targetFov =
-      store.cameraMode === 'firstperson'
-        ? Math.min(80, 68 + hSpd * 0.7)
-        : Math.min(62, 50 + Math.max(0, hSpd - 4.5) * 1.15);
-    perspCam.fov += (targetFov - perspCam.fov) * Math.min(1, dt * 7);
+    let targetFov: number;
+    if (store.cameraMode === 'firstperson') {
+      targetFov = s.fovBoostTimer > 0 ? 80 : Math.min(78, 68 + hSpd * 0.9);
+    } else if (s.fovBoostTimer > 0) {
+      targetFov = 66;
+    } else if (hSpd > 6.5 || s.locomotionState === 'run') {
+      targetFov = 58;
+    } else {
+      targetFov = 50 + Math.max(0, hSpd - 1.5) * 0.55;
+    }
+    const fovRate = s.fovBoostTimer > 0 ? 9.5 : 6.8;
+    perspCam.fov += (targetFov - perspCam.fov) * (1 - Math.exp(-fovRate * dt));
     perspCam.updateProjectionMatrix();
+
+    // Subtle organic handheld breathing (±0.008m idle sway + ±0.0025 rad roll)
+    const breathX = (Math.sin(tNow * 0.93) * 0.6 + Math.sin(tNow * 1.71) * 0.4) * 0.008;
+    const breathY = (Math.cos(tNow * 0.77) * 0.65 + Math.sin(tNow * 1.39) * 0.35) * 0.008;
+    const breathRoll = Math.sin(tNow * 0.61) * 0.0025;
 
     const sinY = Math.sin(s.cameraYaw);
     const cosY = Math.cos(s.cameraYaw);
@@ -233,32 +263,46 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
     const rightX = -cosY;
     const rightZ = sinY;
 
+    // Sync React intro flag only on transition to finished (zero per-frame React churn!)
+    if (s.cinematicIntroTimer <= 0 && store.cinematicIntroActive) {
+      store.setCinematicIntroActive(false);
+    }
+
     if (store.cameraMode === 'firstperson') {
       const eyeH = store.reality === 'FANTASY' ? 1.48 : 1.62;
-      const bob = s.grounded && hSpd > 0.6 ? Math.sin(s.walkCycle * 2) * 0.075 : Math.sin(s.time * 2.1) * 0.02;
+      const bobY = s.grounded && hSpd > 0.6 ? Math.sin(s.walkCycle * 2) * 0.075 : breathY * 1.5;
+      const landDip = s.landImpactKick * 0.14;
       _camTarget.set(
-        s.pos.x + fwdX * 0.22 + shakeX * 0.2,
-        s.pos.y + eyeH + bob + shakeY * 0.2,
+        s.pos.x + fwdX * 0.22 + shakeX * 0.35,
+        s.pos.y + eyeH + bobY - landDip + shakeY * 0.35,
         s.pos.z + fwdZ * 0.22
       );
       camera.position.lerp(_camTarget, 1 - Math.exp(-18 * dt));
       _camLook.set(
         s.pos.x + fwdX * cosP * 12,
-        s.pos.y + eyeH - sinP * 12,
+        s.pos.y + eyeH - sinP * 12 - landDip * 0.6 + shakeRotPitch * 10,
         s.pos.z + fwdZ * cosP * 12
       );
       camera.lookAt(_camLook);
+      _fwdAxis.subVectors(_camLook, camera.position).normalize();
+      camera.rotateOnAxis(_fwdAxis, breathRoll + shakeRotRoll + shiftRoll);
     } else {
-      // Shoulder pivot smoothly following player
-      const shoulderOffset = 0.42;
+      // Over-the-shoulder rule-of-thirds framing (+0.45m right shoulder, +1.55m eye-level)
+      const shoulderOffset = 0.45;
+      const isMovingGround = s.grounded && hSpd > 0.65;
+      const bobAmp = hSpd > 6.5 ? 1.2 : 0.8;
+      const stepBobY = isMovingGround ? Math.sin(s.walkCycle * 2) * 0.032 * bobAmp : 0;
+      const stepBobX = isMovingGround ? Math.cos(s.walkCycle) * 0.014 * bobAmp : 0;
+      const landDip = s.landImpactKick * 0.16;
+
       _pivot.set(
-        s.pos.x + rightX * shoulderOffset,
-        s.pos.y + 1.54,
-        s.pos.z + rightZ * shoulderOffset
+        s.pos.x + rightX * (shoulderOffset + stepBobX + breathX),
+        s.pos.y + 1.55 + stepBobY + breathY - landDip,
+        s.pos.z + rightZ * (shoulderOffset + stepBobX + breathX)
       );
 
-      // Desired spherical orbit arm behind the character along (-forward) + vertical pitch
-      const desiredArm = s.boss ? 7.4 : 5.6;
+      // Desired spherical orbit arm behind character along (-forward) + vertical pitch
+      const desiredArm = (s.boss ? 7.4 : 5.6) + shiftZPunch;
       const offX = -fwdX * cosP * desiredArm;
       const offY = sinP * desiredArm + 0.25;
       const offZ = -fwdZ * cosP * desiredArm;
@@ -283,8 +327,7 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
         if (t < hitT) hitT = t;
       }
 
-      let clampedDist = hitT < 1.0 ? Math.max(1.45, hitT * desiredArm - 0.22) : desiredArm;
-      // Smooth spring-arm damping (fast pull-in on wall hit, silky ease-out when clear)
+      const clampedDist = hitT < 1.0 ? Math.max(1.45, hitT * desiredArm - 0.22) : desiredArm;
       const armRate = clampedDist < s.cameraArmDist ? 20 : 8;
       s.cameraArmDist += (clampedDist - s.cameraArmDist) * (1 - Math.exp(-armRate * dt));
 
@@ -296,6 +339,47 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
         _pivot.z + offZ * armRatio
       );
 
+      const lookTargetY = _pivot.y - sinP * 1.4 + shakeRotPitch * 4.5;
+      _camLook.set(
+        _pivot.x + fwdX * 4.5,
+        Math.max(-2.0, lookTargetY),
+        _pivot.z + fwdZ * 4.5
+      );
+
+      // Sweeping Cinematic Chapter Intro & Ch 8 Boss Reveal blend seamlessly into player shoulder cam!
+      if (s.cinematicIntroTimer > 0) {
+        const rawP = 1 - s.cinematicIntroTimer / Math.max(0.01, s.cinematicIntroDuration);
+        const ease = rawP * rawP * (3 - 2 * rawP);
+        if (s.boss && s.cinematicIntroKind === 'boss') {
+          const arcAngle = -0.55 + ease * 0.55;
+          _introCam.set(
+            s.pos.x - 5.2 + Math.sin(arcAngle) * 2.8,
+            s.pos.y + 1.85 + ease * 0.8,
+            s.pos.z + 6.4 - ease * 1.8
+          );
+          _introLook.set(
+            s.boss.pos[0] * (1 - ease * 0.35) + _camLook.x * (ease * 0.35),
+            s.boss.pos[1] + 0.5,
+            s.boss.pos[2]
+          );
+        } else {
+          // Standard establishing arc framing player, dusk sky, lanterns, and bridge ahead
+          const yawArc = s.cameraYaw - 0.68 * (1 - ease);
+          _introCam.set(
+            s.pos.x - Math.sin(yawArc) * (7.2 - 1.6 * ease),
+            s.pos.y + 2.85 - 0.4 * ease,
+            s.pos.z - Math.cos(yawArc) * (7.2 - 1.6 * ease) + 1.4 * (1 - ease)
+          );
+          _introLook.set(
+            s.pos.x + fwdX * (3.2 + 1.3 * ease),
+            s.pos.y + 1.55,
+            s.pos.z + fwdZ * (3.2 + 1.3 * ease)
+          );
+        }
+        _camTarget.copy(_introCam).lerp(_camTarget, ease);
+        _camLook.copy(_introLook).lerp(_camLook, ease);
+      }
+
       if (!smoothLookInit.current) {
         camera.position.copy(_camTarget);
         smoothLookInit.current = true;
@@ -303,14 +387,9 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
         camera.position.lerp(_camTarget, 1 - Math.exp(-13 * dt));
       }
 
-      // Aim look target cleanly past the character's shoulder along the camera forward axis
-      const lookTargetY = _pivot.y - sinP * 1.4;
-      _camLook.set(
-        _pivot.x + fwdX * 4.5,
-        Math.max(-2.0, lookTargetY),
-        _pivot.z + fwdZ * 4.5
-      );
       camera.lookAt(_camLook);
+      _fwdAxis.subVectors(_camLook, camera.position).normalize();
+      camera.rotateOnAxis(_fwdAxis, breathRoll + shakeRotRoll + shiftRoll);
     }
 
     // High-speed passing beams for Ch 6 Paper Train

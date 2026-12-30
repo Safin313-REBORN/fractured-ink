@@ -70,9 +70,11 @@ export const DualHUD: React.FC = () => {
   const toggleSkipTutorial = usePhaseShiftStore((s) => s.toggleSkipTutorial);
   const cycleWeatherMode = usePhaseShiftStore((s) => s.cycleWeatherMode);
   const cycleVolumetricFog = usePhaseShiftStore((s) => s.cycleVolumetricFog);
+  const cyclePostFxMode = usePhaseShiftStore((s) => s.cyclePostFxMode);
   const skipTutorial = usePhaseShiftStore((s) => s.settings.skipTutorial);
   const weather = usePhaseShiftStore((s) => s.settings.weather);
   const volumetricFog = usePhaseShiftStore((s) => s.settings.volumetricFog);
+  const postFx = usePhaseShiftStore((s) => s.settings.postFx);
   const setFailed = usePhaseShiftStore((s) => s.setFailed);
 
   const isSci = reality === 'SCIFI';
@@ -108,7 +110,7 @@ export const DualHUD: React.FC = () => {
         />
       )}
 
-      {/* Subtle Real-Life Lens Atmosphere (rain-mist sheen / warm sun bokeh / low-HP heartbeat) */}
+      {/* Subtle Real-Life Lens Atmosphere Tint (lightened so post-processing Vignette handles corner falloff) */}
       <div
         style={{
           position: 'fixed',
@@ -117,10 +119,10 @@ export const DualHUD: React.FC = () => {
           pointerEvents: 'none',
           background:
             isSci
-              ? 'radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 60%, rgba(6,24,42,0.42) 100%)'
+              ? 'radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 70%, rgba(6,24,42,0.12) 100%)'
               : isSync
-                ? 'radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 58%, rgba(245,185,66,0.16) 100%)'
-                : 'radial-gradient(circle at 82% 14%, rgba(254,243,199,0.14) 0%, rgba(52,211,153,0.05) 28%, rgba(0,0,0,0) 58%), radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 62%, rgba(6,28,22,0.34) 100%)',
+                ? 'radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 68%, rgba(245,185,66,0.08) 100%)'
+                : 'radial-gradient(circle at 82% 14%, rgba(254,243,199,0.09) 0%, rgba(52,211,153,0.03) 28%, rgba(0,0,0,0) 56%), radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 72%, rgba(6,28,22,0.10) 100%)',
         }}
       />
       {hp <= 2 && !failed && !chapterCleared && (
@@ -429,6 +431,9 @@ export const DualHUD: React.FC = () => {
               </button>
               <button onClick={cycleVolumetricFog} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: volumetricFog === 'off' ? 'rgba(15,23,42,0.8)' : 'rgba(10,44,34,0.68)', border: `1px solid ${volumetricFog === 'off' ? '#475569' : volumetricFog === 'medium' ? '#f5b942' : '#34d399'}`, color: volumetricFog === 'off' ? '#94a3b8' : volumetricFog === 'medium' ? '#fef3c7' : '#d1fae5', fontSize: '0.74rem' }}>
                 Volumetric Fog: {volumetricFog.toUpperCase()}
+              </button>
+              <button onClick={cyclePostFxMode} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: postFx === 'performance' ? 'rgba(15,23,42,0.8)' : postFx === 'balanced' ? 'rgba(8,48,68,0.68)' : 'rgba(66,42,10,0.68)', border: `1px solid ${postFx === 'performance' ? '#475569' : postFx === 'balanced' ? '#22d3ee' : '#f5b942'}`, color: postFx === 'performance' ? '#94a3b8' : postFx === 'balanced' ? '#e0f9ff' : '#fef3c7', fontSize: '0.74rem' }}>
+                Post-FX: {postFx.toUpperCase()}
               </button>
               <button onClick={toggleSettings} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: 'rgba(15,23,42,0.8)', border: '1px solid #475569', color: '#e2e8f0', fontSize: '0.74rem' }}><Settings size={14} /> Settings</button>
               <button onClick={() => setScreen('hub', 'campaign')} className="font-mono-tech" style={{ cursor: 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: '7px', padding: '10px', borderRadius: '5px', background: 'rgba(15,23,42,0.8)', border: '1px solid #475569', color: '#fde68a', fontSize: '0.74rem' }}><Compass size={14} /> 55-Chapter Hub</button>

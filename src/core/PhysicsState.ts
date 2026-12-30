@@ -184,6 +184,13 @@ export const physicsState = {
   time: 0,
   elapsedSec: 0,
   cameraShake: 0,
+  shiftKickTimer: 0,
+  fovBoostTimer: 0,
+  chromaPulseTimer: 0,
+  landImpactKick: 0,
+  cinematicIntroTimer: 0,
+  cinematicIntroDuration: 2.6,
+  cinematicIntroKind: null as 'chapter' | 'boss' | null,
   walkCycle: 0,
   failed: false,
 
@@ -264,6 +271,13 @@ export function registerLevel3D(setup: LevelSetup3D): void {
 
   physicsState.elapsedSec = 0;
   physicsState.cameraShake = 0;
+  physicsState.shiftKickTimer = 0;
+  physicsState.fovBoostTimer = 0;
+  physicsState.chromaPulseTimer = 0;
+  physicsState.landImpactKick = 0;
+  physicsState.cinematicIntroKind = setup.boss ? 'boss' : 'chapter';
+  physicsState.cinematicIntroDuration = setup.boss ? 3.6 : 2.6;
+  physicsState.cinematicIntroTimer = physicsState.cinematicIntroDuration;
 
   physicsState.platforms = setup.platforms.map((p) => ({
     ...p,
@@ -306,6 +320,11 @@ export function respawnAtCheckpoint3D(): void {
   s.invulnTimer = 2.0;
   s.gravityInverted = false;
   s.grappleActive = false;
+  s.cinematicIntroTimer = 0;
+  s.shiftKickTimer = 0;
+  s.chromaPulseTimer = 0;
+  s.fovBoostTimer = 0;
+  s.landImpactKick = 0;
   s.failed = false;
   s.projectiles = [];
 }
@@ -451,6 +470,22 @@ export function stepPlayerPhysics(
   s.inkBloomPulse = Math.max(0, s.inkBloomPulse - dt);
   s.invulnTimer = Math.max(0, s.invulnTimer - dt);
   s.cameraShake = Math.max(0, s.cameraShake - dt * 2.5);
+  s.shiftKickTimer = Math.max(0, s.shiftKickTimer - dt);
+  s.fovBoostTimer = Math.max(0, s.fovBoostTimer - dt);
+  s.chromaPulseTimer = Math.max(0, s.chromaPulseTimer - dt);
+  s.landImpactKick = Math.max(0, s.landImpactKick - dt * 3.8);
+
+  if (s.cinematicIntroTimer > 0) {
+    s.cinematicIntroTimer = Math.max(0, s.cinematicIntroTimer - dt);
+    if (
+      Math.abs(input.moveForward) > 0.1 ||
+      Math.abs(input.moveRight) > 0.1 ||
+      input.jumpPressed ||
+      input.attackPressed
+    ) {
+      s.cinematicIntroTimer = 0;
+    }
+  }
 
   if (s.overclockTimer > 0) s.overclockTimer = Math.max(0, s.overclockTimer - dt);
   else s.overclock = Math.min(100, s.overclock + dt * 16);
@@ -475,6 +510,7 @@ export function stepPlayerPhysics(
       s.grappleTimer = 0.52;
       s.grappleTarget = { x: anchor.pos[0], y: anchor.pos[1], z: anchor.pos[2] };
       s.grounded = false;
+      s.fovBoostTimer = Math.max(s.fovBoostTimer, 0.35);
       audioEngine.sfxJump(true);
       cb.onToast(isSci ? 'GRAPPLE WIRE LAUNCHED!' : 'SPIRIT VINE CONJURED!');
     } else if (isFan || isSync) {
@@ -574,6 +610,7 @@ export function stepPlayerPhysics(
       s.wolfTimer = 0.28;
       s.wolfCooldown = 0.68;
       s.invulnTimer = 0.34;
+      s.fovBoostTimer = Math.max(s.fovBoostTimer, 0.35);
       s.vel.x = Math.sin(s.facingYaw) * 19;
       s.vel.z = Math.cos(s.facingYaw) * 19;
       audioEngine.sfxJump(true);
@@ -1075,7 +1112,8 @@ function damagePlayer(amount: number, cb: PhysicsCallbacks, msg: string): void {
   }
   s.hp = Math.max(0, s.hp - amount);
   s.invulnTimer = 0.95;
-  s.cameraShake = 0.5;
+  s.cameraShake = Math.max(s.cameraShake, 0.48);
+  s.chromaPulseTimer = 0.32;
   s.vel.y = 6.2;
   s.vel.x = -Math.sign(s.vel.x || 1) * 6.0;
   audioEngine.sfxHit();

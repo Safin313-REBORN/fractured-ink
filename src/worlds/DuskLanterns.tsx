@@ -43,7 +43,7 @@ const CONE_FRAG = `
   varying vec3 vWorldNormal;
   void main() {
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
-    float fresnel = pow(abs(dot(viewDir, normalize(vWorldNormal))), 2.1);
+    float fresnel = pow(max(0.0001, abs(dot(viewDir, normalize(vWorldNormal)))), 2.1);
     float vFade = smoothstep(0.0, 0.36, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
     float camFade = smoothstep(1.2, 3.6, distance(cameraPosition, vWorldPos));
     float alpha = fresnel * vFade * camFade * uOpacity;

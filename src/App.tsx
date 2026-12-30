@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { SoftShadows, useProgress } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { BossController } from './characters/BossController';
 import { MayaController } from './characters/MayaController';
@@ -11,6 +10,7 @@ import './core/ModelUtils'; // triggers local GLB preloads early
 import { usePhaseShiftStore } from './core/PhaseShiftManager';
 import { physicsState } from './core/PhysicsState';
 import { CampaignHub } from './ui/CampaignHub';
+import { CinematicLetterbox } from './ui/CinematicLetterbox';
 import { DialogueBox } from './ui/DialogueBox';
 import { DualHUD } from './ui/DualHUD';
 import { LoreCodex } from './ui/LoreCodex';
@@ -18,6 +18,7 @@ import { SettingsModal } from './ui/SettingsModal';
 import { TitleScreen } from './ui/TitleScreen';
 import { TutorialHUD } from './ui/TutorialHUD';
 import { CinematicLightingRig } from './worlds/CinematicLightingRig';
+import { CinematicPostFX } from './worlds/CinematicPostFX';
 import { DualLayerSync } from './worlds/DualLayerSync';
 import { DuskLanterns } from './worlds/DuskLanterns';
 import { DuskSkySystem } from './worlds/DuskSkySystem';
@@ -59,11 +60,7 @@ const SceneContent: React.FC = () => {
       <MayaController />
       <BossController key={`boss-${runId}`} />
       <TutorialPrompts3D />
-      {highQuality && (
-        <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur luminanceThreshold={1.05} intensity={0.45} radius={0.58} />
-        </EffectComposer>
-      )}
+      <CinematicPostFX />
     </>
   );
 };
@@ -156,6 +153,7 @@ export const App: React.FC = () => {
 
       {screen === 'play' && (
         <>
+          <CinematicLetterbox />
           <DualHUD />
           <TutorialHUD />
           <DialogueBox />

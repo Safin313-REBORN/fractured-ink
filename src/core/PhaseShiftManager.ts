@@ -9,6 +9,7 @@ export type CameraMode = 'thirdperson' | 'firstperson';
 export type ScreenMode = 'title' | 'hub' | 'play';
 export type WeatherMode = 'on' | 'light' | 'off';
 export type VolumetricFogMode = 'high' | 'medium' | 'off';
+export type CinematicPostFxMode = 'cinema' | 'balanced' | 'performance';
 export type PlayableChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 8 | 44;
 export type SpeakerId = 'rayan' | 'maya' | 'archivist';
 
@@ -35,6 +36,7 @@ export interface GameSettings {
   skipTutorial: boolean;
   weather: WeatherMode;
   volumetricFog: VolumetricFogMode;
+  postFx: CinematicPostFxMode;
 }
 
 export interface BossHUD {
@@ -66,6 +68,7 @@ function loadSettings(): GameSettings {
     skipTutorial: false,
     weather: 'on',
     volumetricFog: 'high',
+    postFx: 'cinema',
   };
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
@@ -143,9 +146,10 @@ interface PhaseShiftStore {
   progress: SavedProgress;
   lastRank: 'S' | 'A' | 'B' | 'C';
 
-  // Tutorial state (Chapters 1–4)
+  // Tutorial & cinematic state
   tutorialCompleted: Record<string, boolean>;
   tutorialSlowMoActive: boolean;
+  cinematicIntroActive: boolean;
 
   // UI & settings state
   settings: GameSettings;
@@ -193,6 +197,8 @@ interface PhaseShiftStore {
   toggleSkipTutorial: () => void;
   cycleWeatherMode: () => void;
   cycleVolumetricFog: () => void;
+  cyclePostFxMode: () => void;
+  setCinematicIntroActive: (active: boolean) => void;
   cycleCameraMode: () => void;
   setCameraMode: (m: CameraMode) => void;
   setPointerLocked: (locked: boolean) => void;
@@ -249,6 +255,7 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
   settings: loadSettings(),
   tutorialCompleted: {},
   tutorialSlowMoActive: false,
+  cinematicIntroActive: false,
   activeDialogue: null,
   firedDialogues: {},
   toast: null,
@@ -278,7 +285,7 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
     // Always re-register fresh level physics on launch or restart (fixes Restart Chapter bug!)
     registerLevel3D(LEVELS_3D[chapter]);
     get().resetLevelState(chapter, startReality, allowSync, startSync);
-    set((s) => ({ screen: 'play', runId: s.runId + 1 }));
+    set((s) => ({ screen: 'play', runId: s.runId + 1, cinematicIntroActive: true }));
     audioEngine.setReality(startReality);
   },
 
@@ -303,6 +310,11 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
     saveProgress(nextProg);
     audioEngine.setReality(next);
     audioEngine.sfxShift(next);
+
+    // Crisp cinematic Phase-Shift lens feedback
+    physicsState.shiftKickTimer = 0.15;
+    physicsState.chromaPulseTimer = 0.28;
+    physicsState.fovBoostTimer = !physicsState.grounded ? 0.42 : 0.22;
 
     // Mark tutorial Phase-Shift steps cleanly!
     const nextTut = { ...state.tutorialCompleted };
@@ -349,6 +361,9 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
     physicsState.syncActive = true;
     physicsState.syncTimeLeft = 9.0;
     physicsState.syncCharge = 100;
+    physicsState.shiftKickTimer = 0.15;
+    physicsState.chromaPulseTimer = 0.32;
+    physicsState.fovBoostTimer = 0.42;
     pulseSeq += 1;
     set({
       reality: 'SYNC',
@@ -401,6 +416,7 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
       grounded: false,
       tutorialCompleted: {},
       tutorialSlowMoActive: false,
+      cinematicIntroActive: false,
       activeDialogue: null,
       firedDialogues: {},
       paused: false,
@@ -515,6 +531,26 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
           ? 'VOLUMETRIC FOG → MEDIUM'
           : 'VOLUMETRIC FOG → OFF'
     );
+  },
+
+  cyclePostFxMode: () => {
+    const order: CinematicPostFxMode[] = ['cinema', 'balanced', 'performance'];
+    const cur = get().settings.postFx;
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    get().updateSettings({ postFx: next });
+    get().showToast(
+      next === 'cinema'
+        ? 'POST-FX → CINEMA (DOF + GRAIN + GRADE)'
+        : next === 'balanced'
+          ? 'POST-FX → BALANCED (GRADE + BLOOM)'
+          : 'POST-FX → PERFORMANCE (MINIMAL GRADE)'
+    );
+  },
+
+  setCinematicIntroActive: (active) => {
+    if (get().cinematicIntroActive !== active) {
+      set({ cinematicIntroActive: active });
+    }
   },
 
   cycleCameraMode: () => {

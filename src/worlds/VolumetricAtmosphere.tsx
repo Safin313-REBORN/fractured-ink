@@ -77,7 +77,7 @@ const MIST_FRAG = `
 
     // Directional sun in-scattering: warm dusk amber toward sun, cool twilight indigo away
     vec3 viewDir = normalize(vWorldPos - cameraPosition);
-    float sunScatter = pow(max(0.0, dot(viewDir, uSunDir)), 3.0);
+    float sunScatter = pow(max(0.0001, dot(viewDir, uSunDir)), 3.0);
 
     vec3 fanCool = vec3(0.110, 0.141, 0.251); // #1c2440 twilight indigo
     vec3 fanWarm = vec3(1.000, 0.557, 0.325); // #ff8e53 dusk amber
@@ -122,7 +122,7 @@ const GODRAY_FRAG = `
   void main() {
     // Fresnel soft edge falloff so cone silhouettes never show hard edges
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
-    float fresnel = pow(abs(dot(viewDir, normalize(vWorldNormal))), 2.2);
+    float fresnel = pow(max(0.0001, abs(dot(viewDir, normalize(vWorldNormal)))), 2.2);
 
     // Smooth fade along shaft top & bottom so ends never clip abruptly
     float longFade = smoothstep(0.0, 0.26, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
