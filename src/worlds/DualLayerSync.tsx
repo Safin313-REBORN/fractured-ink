@@ -5,6 +5,7 @@ import { audioEngine } from '../core/AudioEngine';
 import { InputController } from '../core/InputController';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { getBossHud, isPlatformSolid, PlatformBox, physicsState, stepPlayerPhysics } from '../core/PhysicsState';
+import { usePBRMaterialSet } from './PBRTextureLoader';
 import { getPBRTextures } from './ProceduralTextures';
 
 const SHOCKWAVE_VERT = `
@@ -120,8 +121,6 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
   const landRippleTimer = useRef(0);
   const smoothLookInit = useRef(false);
 
-  const scifiMetalTex = useMemo(() => getPBRTextures('scifiMetal'), []);
-  const fantasyStoneTex = useMemo(() => getPBRTextures('fantasyStone'), []);
   const origamiTex = useMemo(() => getPBRTextures('origamiPaper'), []);
   const moltenTex = useMemo(() => getPBRTextures('moltenRock'), []);
 
@@ -402,94 +401,16 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
 
   return (
     <group>
-      {/* Shared Real-Scale Platforms with Full Multi-Map PBR */}
+      {/* Shared Real-Scale Platforms with Full Metric-Tiled Multi-Map PBR */}
       {sharedPlatforms.map((p) => (
-        <group key={p.id} position={p.pos}>
-          {p.kind === 'bounce' ? (
-            <mesh receiveShadow castShadow>
-              <cylinderGeometry args={[p.size[0] * 0.5, p.size[0] * 0.55, p.size[1], 24]} />
-              <meshStandardMaterial
-                color={reality === 'SCIFI' ? '#0891b2' : '#059669'}
-                emissive={reality === 'SCIFI' ? '#22d3ee' : '#f5b942'}
-                emissiveIntensity={2.0}
-                toneMapped={false}
-              />
-            </mesh>
-          ) : p.kind === 'lava' ? (
-            <mesh>
-              <boxGeometry args={p.size} />
-              <meshStandardMaterial
-                map={moltenTex.map}
-                normalMap={moltenTex.normalMap}
-                roughnessMap={moltenTex.roughnessMap}
-                emissive="#f97316"
-                emissiveMap={moltenTex.map}
-                emissiveIntensity={1.65}
-              />
-            </mesh>
-          ) : isTrain && reality === 'FANTASY' ? (
-            <>
-              <mesh receiveShadow castShadow>
-                <boxGeometry args={p.size} />
-                <meshStandardMaterial
-                  map={origamiTex.map}
-                  normalMap={origamiTex.normalMap}
-                  roughnessMap={origamiTex.roughnessMap}
-                  roughness={0.9}
-                  metalness={0.08}
-                />
-              </mesh>
-              <mesh position={[0, p.size[1] * 0.5 + 0.03, 0]}>
-                <boxGeometry args={[p.size[0], 0.08, p.size[2]]} />
-                <meshStandardMaterial color="#15805b" emissive="#059669" emissiveIntensity={0.45} />
-              </mesh>
-              <mesh position={[0, 0, p.size[2] * 0.51]}>
-                <boxGeometry args={[p.size[0] * 0.9, 0.14, 0.04]} />
-                <meshStandardMaterial color="#f5b942" emissive="#d97706" emissiveIntensity={1.2} toneMapped={false} />
-              </mesh>
-            </>
-          ) : (
-            <>
-              <mesh receiveShadow castShadow>
-                <boxGeometry args={p.size} />
-                <meshStandardMaterial
-                  map={reality === 'FANTASY' ? fantasyStoneTex.map : scifiMetalTex.map}
-                  normalMap={reality === 'FANTASY' ? fantasyStoneTex.normalMap : scifiMetalTex.normalMap}
-                  roughnessMap={reality === 'FANTASY' ? fantasyStoneTex.roughnessMap : scifiMetalTex.roughnessMap}
-                  metalnessMap={reality === 'FANTASY' ? fantasyStoneTex.metalnessMap : scifiMetalTex.metalnessMap}
-                  roughness={0.9}
-                  metalness={reality === 'SCIFI' ? 0.88 : 0.14}
-                />
-              </mesh>
-              {/* Under-deck structural flange */}
-              <mesh position={[0, -p.size[1] * 0.5 - 0.12, 0]}>
-                <boxGeometry args={[p.size[0] * 0.95, 0.2, p.size[2] * 0.78]} />
-                <meshStandardMaterial
-                  color={reality === 'FANTASY' ? '#162821' : '#0f1c2e'}
-                  metalness={reality === 'SCIFI' ? 0.85 : 0.1}
-                  roughness={reality === 'SCIFI' ? 0.35 : 0.9}
-                />
-              </mesh>
-              {/* Sleek edge trim rails (leaves multi-map PBR steel/stone deck fully visible underfoot!) */}
-              <mesh position={[0, p.size[1] * 0.5 + 0.02, p.size[2] * 0.48]}>
-                <boxGeometry args={[p.size[0], 0.045, 0.14]} />
-                <meshStandardMaterial
-                  color={reality === 'SYNC' ? '#f5b942' : reality === 'SCIFI' ? '#22d3ee' : '#15805b'}
-                  emissive={reality === 'SYNC' ? '#22d3ee' : reality === 'SCIFI' ? '#0891b2' : '#059669'}
-                  emissiveIntensity={reality === 'SYNC' ? 1.1 : 0.72}
-                />
-              </mesh>
-              <mesh position={[0, p.size[1] * 0.5 + 0.02, -p.size[2] * 0.48]}>
-                <boxGeometry args={[p.size[0], 0.045, 0.14]} />
-                <meshStandardMaterial
-                  color={reality === 'SYNC' ? '#f5b942' : reality === 'SCIFI' ? '#22d3ee' : '#15805b'}
-                  emissive={reality === 'SYNC' ? '#22d3ee' : reality === 'SCIFI' ? '#0891b2' : '#059669'}
-                  emissiveIntensity={reality === 'SYNC' ? 1.1 : 0.72}
-                />
-              </mesh>
-            </>
-          )}
-        </group>
+        <SharedPlatformMesh
+          key={p.id}
+          p={p}
+          reality={reality}
+          isTrain={isTrain}
+          origamiTex={origamiTex}
+          moltenTex={moltenTex}
+        />
       ))}
 
       {/* Speed tunnel pillars for Ch 6 Paper Train */}
@@ -577,6 +498,108 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
           side={THREE.DoubleSide}
         />
       </mesh>
+    </group>
+  );
+};
+
+const SharedPlatformMesh: React.FC<{
+  p: PlatformBox;
+  reality: 'SCIFI' | 'FANTASY' | 'SYNC';
+  isTrain: boolean;
+  origamiTex: ReturnType<typeof getPBRTextures>;
+  moltenTex: ReturnType<typeof getPBRTextures>;
+}> = ({ p, reality, isTrain, origamiTex, moltenTex }) => {
+  const scifiMetalTex = usePBRMaterialSet('scifiMetal', p.size[0] / 3.2, p.size[2] / 3.2);
+  const fantasyCobbleTex = usePBRMaterialSet('fantasyCobble', p.size[0] / 3.2, p.size[2] / 3.2);
+
+  return (
+    <group position={p.pos}>
+      {p.kind === 'bounce' ? (
+        <mesh receiveShadow castShadow>
+          <cylinderGeometry args={[p.size[0] * 0.5, p.size[0] * 0.55, p.size[1], 24]} />
+          <meshStandardMaterial
+            color={reality === 'SCIFI' ? '#0891b2' : '#059669'}
+            emissive={reality === 'SCIFI' ? '#22d3ee' : '#f5b942'}
+            emissiveIntensity={2.0}
+            toneMapped={false}
+          />
+        </mesh>
+      ) : p.kind === 'lava' ? (
+        <mesh>
+          <boxGeometry args={p.size} />
+          <meshStandardMaterial
+            map={moltenTex.map}
+            normalMap={moltenTex.normalMap}
+            roughnessMap={moltenTex.roughnessMap}
+            emissive="#f97316"
+            emissiveMap={moltenTex.map}
+            emissiveIntensity={1.65}
+          />
+        </mesh>
+      ) : isTrain && reality === 'FANTASY' ? (
+        <>
+          <mesh receiveShadow castShadow>
+            <boxGeometry args={p.size} />
+            <meshStandardMaterial
+              map={origamiTex.map}
+              normalMap={origamiTex.normalMap}
+              roughnessMap={origamiTex.roughnessMap}
+              roughness={0.9}
+              metalness={0.08}
+            />
+          </mesh>
+          <mesh position={[0, p.size[1] * 0.5 + 0.03, 0]}>
+            <boxGeometry args={[p.size[0], 0.08, p.size[2]]} />
+            <meshStandardMaterial color="#15805b" emissive="#059669" emissiveIntensity={0.45} />
+          </mesh>
+          <mesh position={[0, 0, p.size[2] * 0.51]}>
+            <boxGeometry args={[p.size[0] * 0.9, 0.14, 0.04]} />
+            <meshStandardMaterial color="#f5b942" emissive="#d97706" emissiveIntensity={1.2} toneMapped={false} />
+          </mesh>
+        </>
+      ) : (
+        <>
+          <mesh receiveShadow castShadow>
+            <boxGeometry args={p.size} />
+            <meshStandardMaterial
+              map={reality === 'FANTASY' ? fantasyCobbleTex.map : scifiMetalTex.map}
+              normalMap={reality === 'FANTASY' ? fantasyCobbleTex.normalMap : scifiMetalTex.normalMap}
+              roughnessMap={reality === 'FANTASY' ? fantasyCobbleTex.roughnessMap : scifiMetalTex.roughnessMap}
+              aoMap={reality === 'FANTASY' ? fantasyCobbleTex.aoMap : scifiMetalTex.aoMap}
+              metalnessMap={reality === 'FANTASY' ? undefined : scifiMetalTex.metalnessMap}
+              aoMapIntensity={0.85}
+              roughness={1.0}
+              metalness={reality === 'SCIFI' || reality === 'SYNC' ? 0.9 : 0.12}
+            />
+          </mesh>
+          {/* Under-deck structural flange */}
+          <mesh position={[0, -p.size[1] * 0.5 - 0.12, 0]}>
+            <boxGeometry args={[p.size[0] * 0.95, 0.2, p.size[2] * 0.78]} />
+            <meshStandardMaterial
+              color={reality === 'FANTASY' ? '#162821' : '#0f1c2e'}
+              metalness={reality === 'SCIFI' ? 0.85 : 0.1}
+              roughness={reality === 'SCIFI' ? 0.35 : 0.9}
+            />
+          </mesh>
+          {/* Sleek edge trim rails */}
+          <mesh position={[0, p.size[1] * 0.5 + 0.02, p.size[2] * 0.48]}>
+            <boxGeometry args={[p.size[0], 0.045, 0.14]} />
+            <meshStandardMaterial
+              color={reality === 'SYNC' ? '#f5b942' : reality === 'SCIFI' ? '#22d3ee' : '#15805b'}
+              emissive={reality === 'SYNC' ? '#22d3ee' : reality === 'SCIFI' ? '#0891b2' : '#059669'}
+              emissiveIntensity={reality === 'SYNC' ? 1.1 : 0.72}
+            />
+          </mesh>
+          <mesh position={[0, p.size[1] * 0.5 + 0.02, -p.size[2] * 0.48]}>
+            <boxGeometry args={[p.size[0], 0.045, 0.14]} />
+            <meshStandardMaterial
+              color={reality === 'SYNC' ? '#f5b942' : reality === 'SCIFI' ? '#22d3ee' : '#15805b'}
+              emissive={reality === 'SYNC' ? '#22d3ee' : reality === 'SCIFI' ? '#0891b2' : '#059669'}
+              emissiveIntensity={reality === 'SYNC' ? 1.1 : 0.72}
+            />
+          </mesh>
+        </>
+      )}
     </group>
   );
 };

@@ -95,6 +95,12 @@ const BossDualRig: React.FC<{
   const norm = useMemo(() => {
     const res = cloneAndNormalizeGLB(gltf.scene, 4.20, Math.PI * 0.05);
     applyBossPBR(res.root, mode);
+    // Hide the underlying GLB cartoon Head/eye meshes (Head, Head_1, Head_2, etc.) so ZERO amber eyes peek beneath the dark horned visor helm!
+    res.root.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh && (/^head/i.test(obj.name) || /^head/i.test(obj.parent?.name ?? ''))) {
+        obj.visible = false;
+      }
+    });
     return res;
   }, [gltf.scene, mode]);
 
@@ -143,18 +149,18 @@ const BossDualRig: React.FC<{
       <group ref={hostRef} position={[0, -2.05, 0]}>
         <primitive object={norm.wrapper} />
       </group>
-      {/* Menacing dark obsidian armored helm visor mask & twin horned crests (fully encases GLB cartoon eyes!) */}
-      <group position={[0, 1.46, 0.56]}>
+      {/* Menacing dark obsidian armored helm visor mask & twin horned crests seated flush onto GLB neck/torso */}
+      <group position={[0, 0.78, 0.14]}>
         <mesh>
-          <boxGeometry args={[1.68, 0.92, 1.02]} />
+          <boxGeometry args={[1.28, 0.62, 0.86]} />
           <meshStandardMaterial
             color={mode === 'SCIFI' ? '#090f1a' : '#1b2b24'}
             metalness={mode === 'SCIFI' ? 0.94 : 0.22}
             roughness={mode === 'SCIFI' ? 0.16 : 0.82}
           />
         </mesh>
-        <mesh position={[0, 0.08, 0.53]}>
-          <boxGeometry args={[1.3, 0.11, 0.06]} />
+        <mesh position={[0, 0.04, 0.45]}>
+          <boxGeometry args={[0.98, 0.1, 0.06]} />
           <meshStandardMaterial
             color={mode === 'SCIFI' ? '#67e8f9' : '#fde68a'}
             emissive={mode === 'SCIFI' ? '#22d3ee' : '#f5b942'}
@@ -162,9 +168,9 @@ const BossDualRig: React.FC<{
             toneMapped={false}
           />
         </mesh>
-        {[-0.74, 0.74].map((hx, idx) => (
-          <mesh key={idx} position={[hx, 0.68, -0.05]} rotation={[0.15, 0, hx < 0 ? 0.34 : -0.34]}>
-            <coneGeometry args={[0.16, 1.0, 6]} />
+        {[-0.56, 0.56].map((hx, idx) => (
+          <mesh key={idx} position={[hx, 0.54, -0.05]} rotation={[0.15, 0, hx < 0 ? 0.34 : -0.34]}>
+            <coneGeometry args={[0.13, 0.82, 6]} />
             <meshStandardMaterial
               color={mode === 'SCIFI' ? '#0f172a' : '#26382f'}
               metalness={mode === 'SCIFI' ? 0.9 : 0.18}
@@ -173,10 +179,10 @@ const BossDualRig: React.FC<{
           </mesh>
         ))}
       </group>
-      {/* Massive armored shoulder pauldrons */}
-      {[-1.35, 1.35].map((sx, idx) => (
-        <mesh key={idx} position={[sx, 0.72, 0]} rotation={[0, 0, sx < 0 ? 0.28 : -0.28]} castShadow>
-          <boxGeometry args={[0.88, 0.48, 1.05]} />
+      {/* Armored shoulder pauldrons seated tightly onto GLB shoulders */}
+      {[-0.92, 0.92].map((sx, idx) => (
+        <mesh key={idx} position={[sx, 0.28, 0]} rotation={[0, 0, sx < 0 ? 0.22 : -0.22]} castShadow>
+          <boxGeometry args={[0.68, 0.38, 0.86]} />
           <meshStandardMaterial
             color={mode === 'SCIFI' ? '#13243b' : '#233d32'}
             metalness={mode === 'SCIFI' ? 0.88 : 0.15}
@@ -185,8 +191,8 @@ const BossDualRig: React.FC<{
         </mesh>
       ))}
       {/* Glowing energy reactor core mounted on chest */}
-      <mesh position={[0, 0.15, 0.82]}>
-        <octahedronGeometry args={[0.4, 0]} />
+      <mesh position={[0, -0.15, 0.68]}>
+        <octahedronGeometry args={[0.36, 0]} />
         <meshStandardMaterial
           color={mode === 'SCIFI' ? '#67e8f9' : '#fde68a'}
           emissive={mode === 'SCIFI' ? '#22d3ee' : '#f5b942'}
@@ -195,8 +201,8 @@ const BossDualRig: React.FC<{
         />
       </mesh>
       {mode === 'FANTASY' && (
-        <mesh rotation={[0.4, 0, 0.6]} position={[0, 0.25, 0]}>
-          <torusGeometry args={[1.95, 0.08, 8, 32]} />
+        <mesh rotation={[0.2, 0.12, 0]} position={[0, 0.25, -0.65]}>
+          <torusGeometry args={[2.35, 0.08, 8, 36]} />
           <meshStandardMaterial color="#a855f7" emissive="#9333ea" emissiveIntensity={1.6} />
         </mesh>
       )}

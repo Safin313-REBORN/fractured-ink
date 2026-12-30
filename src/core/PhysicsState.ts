@@ -929,6 +929,9 @@ function updateBoss(wdt: number, reality: Reality, cb: PhysicsCallbacks): void {
     cb.onToast(`${b.name}: FINAL PHASE!`);
   }
 
+  // Update Boss AI (also hold fire during first 4.0s grace window!)
+  if (s.elapsedSec < 4.0) return;
+
   b.pos[0] = b.basePos[0] + Math.sin(s.time * (0.65 + b.phase * 0.25)) * 4.2;
   // Grounded heavy stomp breathing sway instead of floating high above the arena floor
   b.pos[1] = b.basePos[1] + Math.abs(Math.sin(s.time * 2.2)) * 0.08;

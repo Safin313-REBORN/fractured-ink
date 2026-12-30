@@ -1,5 +1,5 @@
 import React, { useMemo, useRef } from 'react';
-import { useGLTF } from '@react-three/drei';
+import { Cloud, Clouds, Sky, useGLTF, useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -9,19 +9,37 @@ import {
 } from '../core/ModelUtils';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { PlatformBox, physicsState } from '../core/PhysicsState';
-import { getPBRTextures } from './ProceduralTextures';
+import { CLOUD_TEXTURE_URL, usePBRMaterialSet } from './PBRTextureLoader';
+
+/** Deterministic PRNG so instanced ground scatter stays 100% stable across reloads */
+function mulberry32(seed: number) {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Valley height helper matching displaced terrain geometry */
+function sampleValleyHeight(x: number, z: number): number {
+  const flank = Math.max(0, Math.abs(z) - 9.5);
+  const hill = Math.min(6.5, flank * 0.19) * (0.65 + 0.35 * Math.sin(x * 0.08 + z * 0.06));
+  const bump = Math.sin(x * 0.14) * Math.cos(z * 0.12) * 0.38;
+  return -6.8 + hill + (flank > 0 ? bump : bump * 0.25);
+}
 
 /**
  * Real-scale ancient carved stone shrine ruins loaded from fantasy_env.glb (nemetona.glb)
- * grounded cleanly on the twilight valley floor.
  */
 const FantasyShrineRuins: React.FC = () => {
   const gltf = useGLTF(MODEL_PATHS.fantasyEnv, DRACO_PATH);
   const ruins = useMemo(() => {
     const spots = [
-      { x: 4, y: -6.8, z: -13.5, rotY: 0.25, size: 10.5 },
-      { x: 24, y: -6.8, z: -14.2, rotY: -0.35, size: 12.0 },
-      { x: 43, y: -6.8, z: -13.0, rotY: 0.15, size: 11.2 },
+      { x: 4, y: sampleValleyHeight(4, -13.5), z: -13.5, rotY: 0.25, size: 11.2 },
+      { x: 24, y: sampleValleyHeight(24, -14.2), z: -14.2, rotY: -0.35, size: 12.6 },
+      { x: 43, y: sampleValleyHeight(43, -13.0), z: -13.0, rotY: 0.15, size: 11.8 },
     ];
     return spots.map((s) => {
       const norm = cloneAndNormalizeMaxDim(gltf.scene, s.size, s.rotY, true);
@@ -34,7 +52,7 @@ const FantasyShrineRuins: React.FC = () => {
           if (!sm.isMeshStandardMaterial) return;
           sm.color.multiply(new THREE.Color('#95c5b0'));
           sm.emissive.set('#064e3b');
-          sm.emissiveIntensity = 0.2;
+          sm.emissiveIntensity = 0.22;
           sm.roughness = Math.max(sm.roughness, 0.72);
           sm.needsUpdate = true;
         });
@@ -55,16 +73,318 @@ const FantasyShrineRuins: React.FC = () => {
 };
 
 /**
- * Organic multi-branch gnarled tree (7m–12m real-world scale) built with curving
- * TubeGeometry trunks, diverging limbs, and layered mossy canopy clusters.
+ * Populated Fantasy Ground & Bridge Scatter (single-draw-call InstancedMesh layers):
+ *   - 750 wind-swaying 3D grass tufts (GPU vertex wind wave!)
+ *   - 160 mossy boulders & pebbles
+ *   - 140 lush ferns & bushes
+ *   - 80 glowing bioluminescent mushrooms
+ *   - 180 fallen amber leaves
+ */
+const FantasyGroundScatter: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }) => {
+  const rockTex = usePBRMaterialSet('fantasyTerrain', 1.2, 1.2);
+  const foliageTex = usePBRMaterialSet('fantasyFoliage', 1, 1);
+
+  const grassRef = useRef<THREE.InstancedMesh>(null);
+  const rockRef = useRef<THREE.InstancedMesh>(null);
+  const fernRef = useRef<THREE.InstancedMesh>(null);
+  const shroomRef = useRef<THREE.InstancedMesh>(null);
+  const leafRef = useRef<THREE.InstancedMesh>(null);
+  const windUniform = useRef({ value: 0 });
+
+  // Build tapered 3-blade curved grass tuft geometry
+  const grassGeo = useMemo(() => {
+    const pos: number[] = [];
+    const norm: number[] = [];
+    const uv: number[] = [];
+    const idx: number[] = [];
+    const blades = [
+      { ox: 0, oz: 0, rot: 0, h: 0.42, w: 0.045, lean: 0.08 },
+      { ox: -0.05, oz: 0.03, rot: 1.9, h: 0.34, w: 0.04, lean: 0.1 },
+      { ox: 0.05, oz: -0.03, rot: -1.8, h: 0.36, w: 0.04, lean: 0.09 },
+    ];
+    let vi = 0;
+    for (const b of blades) {
+      const c = Math.cos(b.rot), s = Math.sin(b.rot);
+      const pts: [number, number, number, number, number][] = [
+        [-b.w, 0, 0, 0, 0],
+        [b.w, 0, 0, 1, 0],
+        [-b.w * 0.55, b.h * 0.55, b.lean * 0.35, 0.2, 0.55],
+        [b.w * 0.55, b.h * 0.55, b.lean * 0.35, 0.8, 0.55],
+        [0, b.h, b.lean, 0.5, 1],
+      ];
+      for (const [px, py, pz, u, v] of pts) {
+        pos.push(b.ox + px * c - pz * s, py, b.oz + px * s + pz * c);
+        norm.push(0, 0.7, 0.7);
+        uv.push(u, v);
+      }
+      idx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2, vi + 2, vi + 3, vi + 4);
+      vi += 5;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }, []);
+
+  // Lightweight GPU wind-sway material for grass tufts
+  const grassMat = useMemo(() => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: '#2e9e68',
+      emissive: '#064e3b',
+      emissiveIntensity: 0.22,
+      roughness: 0.78,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWindTime = windUniform.current;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           uniform float uWindTime;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+           float hFactor = max(0.0, position.y);
+           #ifdef USE_INSTANCING
+             float phase = instanceMatrix[3][0] * 0.45 + instanceMatrix[3][2] * 0.35;
+           #else
+             float phase = 0.0;
+           #endif
+           transformed.x += sin(uWindTime * 2.1 + phase) * 0.14 * hFactor * hFactor;
+           transformed.z += cos(uWindTime * 1.6 + phase * 1.2) * 0.08 * hFactor * hFactor;`
+        );
+    };
+    return mat;
+  }, []);
+
+  const solidDecks = useMemo(
+    () =>
+      platforms.filter(
+        (p) => (p.layer === 'fantasy-only' || p.layer === 'shared') && (p.kind === 'solid' || p.kind === 'corrupted')
+      ),
+    [platforms]
+  );
+
+  // Populate all InstancedMesh matrices deterministically once per level layout
+  useMemo(() => {
+    // Runs lazily via requestAnimationFrame / next effect below — counts computed here
+    void solidDecks;
+  }, [solidDecks]);
+
+  React.useEffect(() => {
+    const rng = mulberry32(44201);
+    const dummy = new THREE.Object3D();
+
+    // 1. Grass Tufts (valley + playable bridge edges!)
+    if (grassRef.current) {
+      let idx = 0;
+      const total = 750;
+      // First ~220 tufts framing playable Fantasy/shared deck shoulders
+      for (const p of solidDecks) {
+        if (idx >= 220) break;
+        const per = Math.min(28, Math.floor(p.size[0] * 2.2));
+        for (let k = 0; k < per && idx < 220; k++) {
+          const edge = rng() > 0.5 ? 1 : -1;
+          const x = p.pos[0] + (rng() - 0.5) * (p.size[0] - 0.4);
+          const z = p.pos[2] + edge * (p.size[2] * 0.5 - 0.28 - rng() * 0.38);
+          dummy.position.set(x, p.pos[1] + p.size[1] * 0.5 - 0.02, z);
+          dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+          const sc = 0.72 + rng() * 0.65;
+          dummy.scale.set(sc, sc * (0.8 + rng() * 0.55), sc);
+          dummy.updateMatrix();
+          grassRef.current.setMatrixAt(idx++, dummy.matrix);
+        }
+      }
+      // Remaining valley floor grass
+      while (idx < total) {
+        const x = -22 + rng() * 96;
+        const z = -34 + rng() * 56;
+        dummy.position.set(x, sampleValleyHeight(x, z) - 0.02, z);
+        dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+        const sc = 1.4 + rng() * 1.9;
+        dummy.scale.set(sc, sc * (0.8 + rng() * 0.7), sc);
+        dummy.updateMatrix();
+        grassRef.current.setMatrixAt(idx++, dummy.matrix);
+      }
+      grassRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    // 2. Mossy Boulders & Pebbles (valley + a few edge pebbles)
+    if (rockRef.current) {
+      let idx = 0;
+      const total = 160;
+      for (const p of solidDecks) {
+        if (idx >= 36) break;
+        for (let k = 0; k < 3 && idx < 36; k++) {
+          const edge = rng() > 0.5 ? 1 : -1;
+          dummy.position.set(
+            p.pos[0] + (rng() - 0.5) * (p.size[0] - 0.6),
+            p.pos[1] + p.size[1] * 0.5 + 0.04,
+            p.pos[2] + edge * (p.size[2] * 0.5 - 0.35)
+          );
+          dummy.rotation.set(rng() * 0.5, rng() * Math.PI * 2, rng() * 0.5);
+          const sc = 0.14 + rng() * 0.18;
+          dummy.scale.set(sc * 1.25, sc * 0.75, sc);
+          dummy.updateMatrix();
+          rockRef.current.setMatrixAt(idx++, dummy.matrix);
+        }
+      }
+      while (idx < total) {
+        const x = -24 + rng() * 102;
+        const z = -34 + rng() * 56;
+        const sc = 0.45 + rng() * 1.35;
+        dummy.position.set(x, sampleValleyHeight(x, z) + sc * 0.25, z);
+        dummy.rotation.set(rng() * 0.5, rng() * Math.PI * 2, rng() * 0.4);
+        dummy.scale.set(sc * (0.9 + rng() * 0.6), sc * (0.6 + rng() * 0.5), sc * (0.9 + rng() * 0.5));
+        dummy.updateMatrix();
+        rockRef.current.setMatrixAt(idx++, dummy.matrix);
+      }
+      rockRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    // 3. Ferns & Forest Bushes
+    if (fernRef.current) {
+      for (let i = 0; i < 140; i++) {
+        const x = -20 + rng() * 94;
+        const z = -30 + rng() * 48;
+        const sc = 0.65 + rng() * 1.25;
+        dummy.position.set(x, sampleValleyHeight(x, z) + sc * 0.32, z);
+        dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+        dummy.scale.set(sc * 1.35, sc * 0.72, sc * 1.25);
+        dummy.updateMatrix();
+        fernRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      fernRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    // 4. Bioluminescent Glowing Mushrooms (on deck corners + forest floor)
+    if (shroomRef.current) {
+      let idx = 0;
+      for (const p of solidDecks) {
+        if (idx >= 30) break;
+        const edge = rng() > 0.5 ? 1 : -1;
+        dummy.position.set(
+          p.pos[0] + (rng() - 0.5) * (p.size[0] - 0.9),
+          p.pos[1] + p.size[1] * 0.5 + 0.14,
+          p.pos[2] + edge * (p.size[2] * 0.5 - 0.42)
+        );
+        dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+        const sc = 0.7 + rng() * 0.55;
+        dummy.scale.set(sc, sc, sc);
+        dummy.updateMatrix();
+        shroomRef.current.setMatrixAt(idx++, dummy.matrix);
+      }
+      while (idx < 80) {
+        const x = -18 + rng() * 88;
+        const z = -26 + rng() * 42;
+        const sc = 0.9 + rng() * 1.1;
+        dummy.position.set(x, sampleValleyHeight(x, z) + 0.2 * sc, z);
+        dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+        dummy.scale.set(sc, sc, sc);
+        dummy.updateMatrix();
+        shroomRef.current.setMatrixAt(idx++, dummy.matrix);
+      }
+      shroomRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    // 5. Fallen Amber Leaves on decks & valley floor
+    if (leafRef.current) {
+      let idx = 0;
+      for (const p of solidDecks) {
+        if (idx >= 110) break;
+        const per = Math.min(16, Math.floor(p.size[0] * 1.4));
+        for (let k = 0; k < per && idx < 110; k++) {
+          dummy.position.set(
+            p.pos[0] + (rng() - 0.5) * (p.size[0] - 0.5),
+            p.pos[1] + p.size[1] * 0.5 + 0.032,
+            p.pos[2] + (rng() - 0.5) * (p.size[2] - 0.5)
+          );
+          dummy.rotation.set(-Math.PI / 2, 0, rng() * Math.PI * 2);
+          const sc = 0.75 + rng() * 0.65;
+          dummy.scale.set(sc, sc, sc);
+          dummy.updateMatrix();
+          leafRef.current.setMatrixAt(idx++, dummy.matrix);
+        }
+      }
+      while (idx < 180) {
+        const x = -20 + rng() * 90;
+        const z = -26 + rng() * 42;
+        dummy.position.set(x, sampleValleyHeight(x, z) + 0.04, z);
+        dummy.rotation.set(-Math.PI / 2, 0, rng() * Math.PI * 2);
+        const sc = 1.0 + rng() * 0.9;
+        dummy.scale.set(sc, sc, sc);
+        dummy.updateMatrix();
+        leafRef.current.setMatrixAt(idx++, dummy.matrix);
+      }
+      leafRef.current.instanceMatrix.needsUpdate = true;
+    }
+  }, [solidDecks]);
+
+  useFrame(() => {
+    windUniform.current.value = physicsState.time;
+  });
+
+  return (
+    <group>
+      <instancedMesh ref={grassRef} args={[grassGeo, grassMat, 750]} receiveShadow />
+      <instancedMesh ref={rockRef} args={[undefined, undefined, 160]} castShadow receiveShadow>
+        <dodecahedronGeometry args={[0.5, 1]} />
+        <meshStandardMaterial
+          map={rockTex.map}
+          normalMap={rockTex.normalMap}
+          roughnessMap={rockTex.roughnessMap}
+          aoMap={rockTex.aoMap}
+          aoMapIntensity={0.85}
+          color="#6c7d73"
+          roughness={0.94}
+        />
+      </instancedMesh>
+      <instancedMesh ref={fernRef} args={[undefined, undefined, 140]} castShadow receiveShadow>
+        <icosahedronGeometry args={[0.68, 1]} />
+        <meshStandardMaterial
+          map={foliageTex.map}
+          normalMap={foliageTex.normalMap}
+          roughnessMap={foliageTex.roughnessMap}
+          color="#247d58"
+          roughness={0.84}
+        />
+      </instancedMesh>
+      <instancedMesh ref={shroomRef} args={[undefined, undefined, 80]}>
+        <coneGeometry args={[0.18, 0.22, 7]} />
+        <meshStandardMaterial
+          color="#6ee7b7"
+          emissive="#10b981"
+          emissiveIntensity={2.1}
+          toneMapped={false}
+        />
+      </instancedMesh>
+      <instancedMesh ref={leafRef} args={[undefined, undefined, 180]}>
+        <planeGeometry args={[0.2, 0.12]} />
+        <meshStandardMaterial color="#d97706" emissive="#92400e" emissiveIntensity={0.18} roughness={0.82} side={THREE.DoubleSide} />
+      </instancedMesh>
+    </group>
+  );
+};
+
+/**
+ * Organic multi-branch gnarled tree (7m–14m real-world scale) using 4-map bark & foliage PBR
+ * plus hanging glowing vines.
  */
 const OrganicTree: React.FC<{
   position: [number, number, number];
   height: number;
   seed: number;
-  barkTex: ReturnType<typeof getPBRTextures>;
-}> = ({ position, height, seed, barkTex }) => {
-  const { trunkGeo, limbGeos, leaves } = useMemo(() => {
+}> = ({ position, height, seed }) => {
+  const barkTex = usePBRMaterialSet('fantasyBark', 1.5, 3.0);
+  const foliageTex = usePBRMaterialSet('fantasyFoliage', 2.0, 2.0);
+
+  const { trunkGeo, limbGeos, vineGeo, leaves } = useMemo(() => {
     const lean = ((seed % 5) - 2) * 0.35;
     const tCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0, 0),
@@ -72,16 +392,16 @@ const OrganicTree: React.FC<{
       new THREE.Vector3(-lean * 0.25, height * 0.72, -0.15),
       new THREE.Vector3(lean * 0.3, height, 0.1),
     ]);
-    const tGeo = new THREE.TubeGeometry(tCurve, 14, 0.52 + (seed % 2) * 0.16, 8, false);
+    const tGeo = new THREE.TubeGeometry(tCurve, 14, 0.56 + (seed % 2) * 0.16, 9, false);
 
-    const limbs = [0, 1, 2].map((li) => {
-      const ang = (li * Math.PI * 2) / 3 + seed * 0.7;
-      const startH = height * (0.52 + li * 0.12);
-      const rOut = 2.1 + (li % 2) * 0.9;
+    const limbs = [0, 1, 2, 3].map((li) => {
+      const ang = (li * Math.PI) / 2 + seed * 0.65;
+      const startH = height * (0.5 + li * 0.09);
+      const rOut = 2.2 + (li % 2) * 1.1;
       const lCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(0, startH, 0),
-        new THREE.Vector3(Math.cos(ang) * rOut * 0.55, startH + 1.1, Math.sin(ang) * rOut * 0.55),
-        new THREE.Vector3(Math.cos(ang) * rOut, startH + 1.85, Math.sin(ang) * rOut),
+        new THREE.Vector3(Math.cos(ang) * rOut * 0.55, startH + 1.0, Math.sin(ang) * rOut * 0.55),
+        new THREE.Vector3(Math.cos(ang) * rOut, startH + 1.9, Math.sin(ang) * rOut),
       ]);
       return {
         geo: new THREE.TubeGeometry(lCurve, 10, 0.22, 6, false),
@@ -89,15 +409,22 @@ const OrganicTree: React.FC<{
       };
     });
 
+    const vCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(1.8, height * 0.78, 0.5),
+      new THREE.Vector3(2.1, height * 0.56, 0.9),
+      new THREE.Vector3(1.75, height * 0.38, 0.6),
+    ]);
+    const vGeo = new THREE.TubeGeometry(vCurve, 12, 0.045, 5, false);
+
     const leafClusters = [
-      { pos: [0, height + 0.35, 0] as [number, number, number], s: [2.9, 1.8, 2.7] as [number, number, number] },
+      { pos: [0, height + 0.55, 0] as [number, number, number], s: [3.2, 2.0, 3.0] as [number, number, number] },
       ...limbs.map((l) => ({
         pos: l.tip,
-        s: [1.9, 1.25, 1.8] as [number, number, number],
+        s: [2.1, 1.35, 2.0] as [number, number, number],
       })),
     ];
 
-    return { trunkGeo: tGeo, limbGeos: limbs, leaves: leafClusters };
+    return { trunkGeo: tGeo, limbGeos: limbs, vineGeo: vGeo, leaves: leafClusters };
   }, [height, seed]);
 
   return (
@@ -107,6 +434,8 @@ const OrganicTree: React.FC<{
           map={barkTex.map}
           normalMap={barkTex.normalMap}
           roughnessMap={barkTex.roughnessMap}
+          aoMap={barkTex.aoMap}
+          aoMapIntensity={0.85}
           roughness={0.95}
           metalness={0.05}
         />
@@ -116,17 +445,24 @@ const OrganicTree: React.FC<{
           <meshStandardMaterial
             map={barkTex.map}
             normalMap={barkTex.normalMap}
+            roughnessMap={barkTex.roughnessMap}
             roughness={0.94}
           />
         </mesh>
       ))}
+      <mesh geometry={vineGeo}>
+        <meshStandardMaterial color="#34d399" emissive="#10b981" emissiveIntensity={1.25} toneMapped={false} />
+      </mesh>
       {leaves.map((lf, i) => (
-        <mesh key={i} position={lf.pos} scale={lf.s} castShadow>
-          <icosahedronGeometry args={[1, 1]} />
+        <mesh key={i} position={lf.pos} scale={lf.s} castShadow receiveShadow>
+          <icosahedronGeometry args={[1, 2]} />
           <meshStandardMaterial
-            color={i % 2 === 0 ? '#0f5c44' : '#146e52'}
-            emissive="#047857"
-            emissiveIntensity={0.35}
+            map={foliageTex.map}
+            normalMap={foliageTex.normalMap}
+            roughnessMap={foliageTex.roughnessMap}
+            color={i % 2 === 0 ? '#1b7a54' : '#268a5e'}
+            emissive="#064e3b"
+            emissiveIntensity={0.22}
             roughness={0.86}
           />
         </mesh>
@@ -138,16 +474,32 @@ const OrganicTree: React.FC<{
 export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }) => {
   const reality = usePhaseShiftStore((s) => s.reality);
   const isActive = reality === 'FANTASY' || reality === 'SYNC';
-  const barkTex = useMemo(() => getPBRTextures('fantasyBark'), []);
+  const terrainTex = usePBRMaterialSet('fantasyTerrain', 34, 28);
+  const puffTex = useTexture(CLOUD_TEXTURE_URL);
+
+  // Displaced rolling valley terrain mesh
+  const terrainGeo = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(240, 200, 64, 64);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) + 20;
+      const z = pos.getZ(i) - 8;
+      pos.setX(i, x);
+      pos.setZ(i, z);
+      pos.setY(i, sampleValleyHeight(x, z));
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }, []);
 
   const trees = useMemo(
     () =>
-      Array.from({ length: 10 }).map((_, i) => ({
-        x: -6 + i * 6.8,
-        z: -10.5 - (i % 3) * 4.5,
-        h: 9.5 + ((i * 5) % 4.5),
-        seed: i + 1,
-      })),
+      Array.from({ length: 12 }).map((_, i) => {
+        const x = -10 + i * 6.8;
+        const z = -11.5 - (i % 3) * 5.2;
+        return { x, y: sampleValleyHeight(x, z) - 0.3, z, h: 9.2 + ((i * 5) % 4.8), seed: i + 1 };
+      }),
     []
   );
 
@@ -161,15 +513,14 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
     []
   );
 
-  // Floating firefly embers
   const emberRef = useRef<THREE.Points>(null);
   const emberGeo = useMemo(() => {
-    const count = 260;
+    const count = 280;
     const arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      arr[i * 3] = Math.random() * 64 - 8;
+      arr[i * 3] = Math.random() * 68 - 10;
       arr[i * 3 + 1] = Math.random() * 14 - 2;
-      arr[i * 3 + 2] = Math.random() * 18 - 9;
+      arr[i * 3 + 2] = Math.random() * 20 - 10;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
@@ -193,34 +544,53 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
 
   return (
     <group>
-      {/* Mythic watercolor emerald-gold lighting & atmosphere */}
+      {/* Golden-hour mystical atmospheric sky, clouds & crisp 2048px shadows */}
       {isActive && reality === 'FANTASY' && (
         <>
-          <color attach="background" args={['#081d1a']} />
-          <fog attach="fog" args={['#081d1a', 18, 64]} />
-          <ambientLight intensity={0.55} color="#a7f3d0" />
-          <hemisphereLight args={['#fde68a', '#064e3b', 1.2]} />
+          <color attach="background" args={['#102e28']} />
+          <fog attach="fog" args={['#102e28', 24, 96]} />
+          <Sky
+            sunPosition={[48, 11, -62]}
+            turbidity={7.2}
+            rayleigh={2.4}
+            mieCoefficient={0.009}
+            mieDirectionalG={0.86}
+            distance={320}
+          />
+          <Clouds texture={CLOUD_TEXTURE_URL} material={THREE.MeshBasicMaterial}>
+            <Cloud position={[-10, 17, -38]} speed={0.14} opacity={0.62} segments={10} bounds={[16, 3.6, 8]} volume={8} color="#fde6c4" />
+            <Cloud position={[26, 20, -44]} speed={0.12} opacity={0.58} segments={10} bounds={[20, 4, 9]} volume={9} color="#fbd5a8" />
+            <Cloud position={[54, 16, -34]} speed={0.16} opacity={0.55} segments={8} bounds={[14, 3.2, 7]} volume={7} color="#d1fae5" />
+          </Clouds>
+          <ambientLight intensity={0.48} color="#b7e4d3" />
+          <hemisphereLight args={['#fde68a', '#064e3b', 1.25]} />
           <directionalLight
-            position={[10, 20, 14]}
-            intensity={2.2}
+            position={[22, 28, 16]}
+            intensity={2.35}
             color="#fef3c7"
             castShadow
-            shadow-mapSize-width={1024}
-            shadow-mapSize-height={1024}
+            shadow-mapSize={[2048, 2048]}
+            shadow-bias={-0.0004}
+            shadow-camera-left={-35}
+            shadow-camera-right={35}
+            shadow-camera-top={25}
+            shadow-camera-bottom={-25}
+            shadow-camera-near={1}
+            shadow-camera-far={95}
           />
-          <directionalLight position={[-14, 10, -8]} intensity={1.05} color="#34d399" />
+          <directionalLight position={[-18, 10, -12]} intensity={1.0} color="#34d399" />
         </>
       )}
 
-      {/* Real-scale carved stone shrines (GLB), gnarled organic trees & glowing lanterns */}
+      {/* Living nature, ancient shrine ruins, displaced PBR terrain & InstancedMesh ground scatter */}
       <group visible={isActive}>
         <FantasyShrineRuins />
 
         {trees.map((t, i) => (
-          <OrganicTree key={i} position={[t.x, -6.8, t.z]} height={t.h} seed={t.seed} barkTex={barkTex} />
+          <OrganicTree key={i} position={[t.x, t.y, t.z]} height={t.h} seed={t.seed} />
         ))}
 
-        {/* Framed floating amber sky lanterns */}
+        {/* Framed floating golden sky lanterns */}
         {lanterns.map((l, i) => (
           <group key={i} position={[l.x, l.y, l.z]}>
             <mesh>
@@ -234,7 +604,7 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
           </group>
         ))}
 
-        {/* Soft translucent sunbeam shafts */}
+        {/* Soft dappled sunlight shafts */}
         {[4, 16, 28, 40].map((gx, i) => (
           <mesh key={i} position={[gx, 7.5, -5.5]} rotation={[0, 0, -0.34]}>
             <cylinderGeometry args={[1.4, 5.2, 28, 14, 1, true]} />
@@ -242,19 +612,29 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
           </mesh>
         ))}
 
-        {/* Vast twilight jade valley floor eliminating horizon clip arcs */}
-        <mesh position={[20, -6.8, -8]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[280, 220]} />
-          <meshStandardMaterial color="#091f1b" emissive="#043326" emissiveIntensity={0.22} roughness={0.95} />
+        {/* Sculpted rolling forest floor with 4-map PBR (anisotropy=16, aoMap channel 0) */}
+        <mesh geometry={terrainGeo} receiveShadow>
+          <meshStandardMaterial
+            map={terrainTex.map}
+            normalMap={terrainTex.normalMap}
+            roughnessMap={terrainTex.roughnessMap}
+            aoMap={terrainTex.aoMap}
+            aoMapIntensity={0.85}
+            roughness={0.96}
+            metalness={0.04}
+          />
         </mesh>
 
-        {/* Golden-emerald firefly embers */}
+        {/* Instanced 3D Grass (wind sway), Rocks, Ferns, Glowing Mushrooms & Fallen Leaves */}
+        <FantasyGroundScatter platforms={platforms} />
+
+        {/* Soft radial golden-emerald firefly pollen embers */}
         <points ref={emberRef} geometry={emberGeo}>
-          <pointsMaterial color="#fde68a" size={0.14} transparent opacity={0.85} />
+          <pointsMaterial map={puffTex} color="#fde68a" size={0.34} transparent opacity={0.92} depthWrite={false} blending={THREE.AdditiveBlending} />
         </points>
       </group>
 
-      {/* Fantasy-Only Platforms, Roots, Vine Anchors & Corrupted Ink Bridges */}
+      {/* Fantasy-Only Cobblestone Ruin Bridges, Vines & Hazards */}
       {fantasyPlatforms.map((p) => (
         <FantasyPlatformMesh key={p.id} p={p} isActive={isActive} />
       ))}
@@ -268,10 +648,9 @@ const FantasyPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ 
   const solidRef = useRef<THREE.Mesh>(null);
   const capRef = useRef<THREE.Mesh>(null);
   // Hooks MUST stay unconditionally at top of component!
-  const stoneTex = useMemo(() => getPBRTextures('fantasyStone'), []);
+  const cobbleTex = usePBRMaterialSet('fantasyCobble', p.size[0] / 3.2, p.size[2] / 3.2);
   const edgeGeo = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(p.size[0], p.size[1], p.size[2])), [p.size]);
 
-  // Organic curving vine tubes dangling beneath stone bridges
   const vineGeo = useMemo(() => {
     const hw = p.size[0] * 0.36;
     const curve = new THREE.CatmullRomCurve3([
@@ -285,9 +664,7 @@ const FantasyPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ 
   }, [p.size]);
 
   useFrame(() => {
-    if (meshRef.current) {
-      meshRef.current.position.set(p.pos[0], p.pos[1], p.pos[2]);
-    }
+    if (meshRef.current) meshRef.current.position.set(p.pos[0], p.pos[1], p.pos[2]);
     if (pulseRef.current && p.kind === 'vineAnchor') {
       const s = 1 + Math.sin(physicsState.time * 5.5) * 0.12;
       pulseRef.current.scale.set(s, s, s);
@@ -404,34 +781,32 @@ const FantasyPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ 
     );
   }
 
-  // Carved mossy weathered stone bridge with full multi-map PBR & organic dangling glowing vines
+  // Carved mossy cobblestone ruin bridge with metric-tiled 4-map PBR & hanging vines
   return (
     <group ref={meshRef} position={p.pos}>
       <mesh receiveShadow castShadow>
         <boxGeometry args={p.size} />
         <meshStandardMaterial
-          map={stoneTex.map}
-          normalMap={stoneTex.normalMap}
-          roughnessMap={stoneTex.roughnessMap}
-          metalnessMap={stoneTex.metalnessMap}
+          map={cobbleTex.map}
+          normalMap={cobbleTex.normalMap}
+          roughnessMap={cobbleTex.roughnessMap}
+          aoMap={cobbleTex.aoMap}
+          aoMapIntensity={0.85}
           roughness={0.95}
-          metalness={0.15}
+          metalness={0.1}
         />
       </mesh>
-      {/* Sleek emerald moss edge coping rails (revealing carved PBR stone blocks directly underfoot!) */}
       <mesh position={[0, p.size[1] * 0.5 + 0.025, p.size[2] * 0.48]}>
         <boxGeometry args={[p.size[0] + 0.06, 0.09, 0.22]} />
-        <meshStandardMaterial color="#15805b" emissive="#059669" emissiveIntensity={0.48} roughness={0.85} />
+        <meshStandardMaterial color="#15805b" emissive="#059669" emissiveIntensity={0.45} roughness={0.85} />
       </mesh>
       <mesh position={[0, p.size[1] * 0.5 + 0.025, -p.size[2] * 0.48]}>
         <boxGeometry args={[p.size[0] + 0.06, 0.09, 0.22]} />
-        <meshStandardMaterial color="#15805b" emissive="#059669" emissiveIntensity={0.48} roughness={0.85} />
+        <meshStandardMaterial color="#15805b" emissive="#059669" emissiveIntensity={0.45} roughness={0.85} />
       </mesh>
-      {/* Hanging curving glowing vine beneath bridge */}
       <mesh geometry={vineGeo}>
         <meshStandardMaterial color="#34d399" emissive="#10b981" emissiveIntensity={1.6} toneMapped={false} />
       </mesh>
-      {/* Golden-amber carved rune accent */}
       <mesh position={[0, 0, p.size[2] * 0.51]}>
         <boxGeometry args={[p.size[0] * 0.55, 0.12, 0.05]} />
         <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={2.1} toneMapped={false} />

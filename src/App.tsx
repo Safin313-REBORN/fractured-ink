@@ -152,14 +152,14 @@ export const App: React.FC = () => {
       >
         <Canvas
           frameloop={screen === 'play' ? 'always' : 'demand'}
-          shadows={shadows}
+          shadows={shadows ? 'soft' : false}
           dpr={highQuality ? [1, 1.5] : 1}
           gl={{
             antialias: true,
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.15,
+            toneMappingExposure: 1.1,
           }}
-          camera={{ fov: 48, near: 0.1, far: 180, position: [2, 5.2, 13.0] }}
+          camera={{ fov: 50, near: 0.1, far: 360, position: [2, 5.2, 13.0] }}
         >
           <React.Suspense fallback={null}>
             <SceneContent />
