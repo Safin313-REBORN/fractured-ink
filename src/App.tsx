@@ -21,7 +21,8 @@ import { CinematicLightingRig } from './worlds/CinematicLightingRig';
 import { DualLayerSync } from './worlds/DualLayerSync';
 import { DuskLanterns } from './worlds/DuskLanterns';
 import { DuskSkySystem } from './worlds/DuskSkySystem';
-import { FantasyWorld } from './worlds/FantasyWorld';
+import { FallingLeavesSystem } from './worlds/FallingLeavesSystem';
+import { FantasyWorld, sampleValleyHeight } from './worlds/FantasyWorld';
 import { SciFiWorld } from './worlds/SciFiWorld';
 import { TutorialPrompts3D } from './worlds/TutorialPrompts3D';
 
@@ -47,6 +48,7 @@ const SceneContent: React.FC = () => {
       <SciFiWorld key={`scifi-${runId}`} platforms={platforms} />
       <FantasyWorld key={`fan-${runId}`} platforms={platforms} />
       <DuskLanterns key={`lanterns-${runId}`} platforms={platforms} />
+      <FallingLeavesSystem key={`leaves-${runId}`} sampleValleyHeight={sampleValleyHeight} />
       <RayanController />
       <MayaController />
       <BossController key={`boss-${runId}`} />

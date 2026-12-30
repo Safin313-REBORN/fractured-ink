@@ -10,6 +10,7 @@ import {
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { PlatformBox, physicsState } from '../core/PhysicsState';
 import { CLOUD_TEXTURE_URL, usePBRMaterialSet } from './PBRTextureLoader';
+import { PremiumWindGrass } from './PremiumWindGrass';
 
 /** Deterministic PRNG so instanced ground scatter stays 100% stable across reloads */
 function mulberry32(seed: number) {
@@ -23,7 +24,7 @@ function mulberry32(seed: number) {
 }
 
 /** Valley height helper matching displaced terrain geometry */
-function sampleValleyHeight(x: number, z: number): number {
+export function sampleValleyHeight(x: number, z: number): number {
   const flank = Math.max(0, Math.abs(z) - 9.5);
   const hill = Math.min(6.5, flank * 0.19) * (0.65 + 0.35 * Math.sin(x * 0.08 + z * 0.06));
   const bump = Math.sin(x * 0.14) * Math.cos(z * 0.12) * 0.38;
@@ -84,84 +85,9 @@ const FantasyGroundScatter: React.FC<{ platforms: PlatformBox[] }> = ({ platform
   const rockTex = usePBRMaterialSet('fantasyTerrain', 1.2, 1.2);
   const foliageTex = usePBRMaterialSet('fantasyFoliage', 1, 1);
 
-  const grassRef = useRef<THREE.InstancedMesh>(null);
   const rockRef = useRef<THREE.InstancedMesh>(null);
   const fernRef = useRef<THREE.InstancedMesh>(null);
   const shroomRef = useRef<THREE.InstancedMesh>(null);
-  const leafRef = useRef<THREE.InstancedMesh>(null);
-  const windUniform = useRef({ value: 0 });
-
-  // Build tapered 3-blade curved grass tuft geometry
-  const grassGeo = useMemo(() => {
-    const pos: number[] = [];
-    const norm: number[] = [];
-    const uv: number[] = [];
-    const idx: number[] = [];
-    const blades = [
-      { ox: 0, oz: 0, rot: 0, h: 0.42, w: 0.045, lean: 0.08 },
-      { ox: -0.05, oz: 0.03, rot: 1.9, h: 0.34, w: 0.04, lean: 0.1 },
-      { ox: 0.05, oz: -0.03, rot: -1.8, h: 0.36, w: 0.04, lean: 0.09 },
-    ];
-    let vi = 0;
-    for (const b of blades) {
-      const c = Math.cos(b.rot), s = Math.sin(b.rot);
-      const pts: [number, number, number, number, number][] = [
-        [-b.w, 0, 0, 0, 0],
-        [b.w, 0, 0, 1, 0],
-        [-b.w * 0.55, b.h * 0.55, b.lean * 0.35, 0.2, 0.55],
-        [b.w * 0.55, b.h * 0.55, b.lean * 0.35, 0.8, 0.55],
-        [0, b.h, b.lean, 0.5, 1],
-      ];
-      for (const [px, py, pz, u, v] of pts) {
-        pos.push(b.ox + px * c - pz * s, py, b.oz + px * s + pz * c);
-        norm.push(0, 0.7, 0.7);
-        uv.push(u, v);
-      }
-      idx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2, vi + 2, vi + 3, vi + 4);
-      vi += 5;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    return geo;
-  }, []);
-
-  // Lightweight GPU wind-sway material for grass tufts
-  const grassMat = useMemo(() => {
-    const mat = new THREE.MeshStandardMaterial({
-      color: '#2e9e68',
-      emissive: '#064e3b',
-      emissiveIntensity: 0.22,
-      roughness: 0.78,
-      metalness: 0.04,
-      side: THREE.DoubleSide,
-    });
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.uWindTime = windUniform.current;
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          '#include <common>',
-          `#include <common>
-           uniform float uWindTime;`
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-           float hFactor = max(0.0, position.y);
-           #ifdef USE_INSTANCING
-             float phase = instanceMatrix[3][0] * 0.45 + instanceMatrix[3][2] * 0.35;
-           #else
-             float phase = 0.0;
-           #endif
-           transformed.x += sin(uWindTime * 2.1 + phase) * 0.14 * hFactor * hFactor;
-           transformed.z += cos(uWindTime * 1.6 + phase * 1.2) * 0.08 * hFactor * hFactor;`
-        );
-    };
-    return mat;
-  }, []);
 
   const solidDecks = useMemo(
     () =>
@@ -181,41 +107,7 @@ const FantasyGroundScatter: React.FC<{ platforms: PlatformBox[] }> = ({ platform
     const rng = mulberry32(44201);
     const dummy = new THREE.Object3D();
 
-    // 1. Grass Tufts (valley + playable bridge edges!)
-    if (grassRef.current) {
-      let idx = 0;
-      const total = 750;
-      // First ~220 tufts framing playable Fantasy/shared deck shoulders
-      for (const p of solidDecks) {
-        if (idx >= 220) break;
-        const per = Math.min(28, Math.floor(p.size[0] * 2.2));
-        for (let k = 0; k < per && idx < 220; k++) {
-          const edge = rng() > 0.5 ? 1 : -1;
-          const x = p.pos[0] + (rng() - 0.5) * (p.size[0] - 0.4);
-          const z = p.pos[2] + edge * (p.size[2] * 0.5 - 0.28 - rng() * 0.38);
-          dummy.position.set(x, p.pos[1] + p.size[1] * 0.5 - 0.02, z);
-          dummy.rotation.set(0, rng() * Math.PI * 2, 0);
-          const sc = 0.72 + rng() * 0.65;
-          dummy.scale.set(sc, sc * (0.8 + rng() * 0.55), sc);
-          dummy.updateMatrix();
-          grassRef.current.setMatrixAt(idx++, dummy.matrix);
-        }
-      }
-      // Remaining valley floor grass
-      while (idx < total) {
-        const x = -22 + rng() * 96;
-        const z = -34 + rng() * 56;
-        dummy.position.set(x, sampleValleyHeight(x, z) - 0.02, z);
-        dummy.rotation.set(0, rng() * Math.PI * 2, 0);
-        const sc = 1.4 + rng() * 1.9;
-        dummy.scale.set(sc, sc * (0.8 + rng() * 0.7), sc);
-        dummy.updateMatrix();
-        grassRef.current.setMatrixAt(idx++, dummy.matrix);
-      }
-      grassRef.current.instanceMatrix.needsUpdate = true;
-    }
-
-    // 2. Mossy Boulders & Pebbles (valley + a few edge pebbles)
+    // 1. Mossy Boulders & Pebbles (valley + a few edge pebbles)
     if (rockRef.current) {
       let idx = 0;
       const total = 160;
@@ -292,47 +184,10 @@ const FantasyGroundScatter: React.FC<{ platforms: PlatformBox[] }> = ({ platform
       }
       shroomRef.current.instanceMatrix.needsUpdate = true;
     }
-
-    // 5. Fallen Amber Leaves on decks & valley floor
-    if (leafRef.current) {
-      let idx = 0;
-      for (const p of solidDecks) {
-        if (idx >= 110) break;
-        const per = Math.min(16, Math.floor(p.size[0] * 1.4));
-        for (let k = 0; k < per && idx < 110; k++) {
-          dummy.position.set(
-            p.pos[0] + (rng() - 0.5) * (p.size[0] - 0.5),
-            p.pos[1] + p.size[1] * 0.5 + 0.032,
-            p.pos[2] + (rng() - 0.5) * (p.size[2] - 0.5)
-          );
-          dummy.rotation.set(-Math.PI / 2, 0, rng() * Math.PI * 2);
-          const sc = 0.75 + rng() * 0.65;
-          dummy.scale.set(sc, sc, sc);
-          dummy.updateMatrix();
-          leafRef.current.setMatrixAt(idx++, dummy.matrix);
-        }
-      }
-      while (idx < 180) {
-        const x = -20 + rng() * 90;
-        const z = -26 + rng() * 42;
-        dummy.position.set(x, sampleValleyHeight(x, z) + 0.04, z);
-        dummy.rotation.set(-Math.PI / 2, 0, rng() * Math.PI * 2);
-        const sc = 1.0 + rng() * 0.9;
-        dummy.scale.set(sc, sc, sc);
-        dummy.updateMatrix();
-        leafRef.current.setMatrixAt(idx++, dummy.matrix);
-      }
-      leafRef.current.instanceMatrix.needsUpdate = true;
-    }
   }, [solidDecks]);
-
-  useFrame(() => {
-    windUniform.current.value = physicsState.time;
-  });
 
   return (
     <group>
-      <instancedMesh ref={grassRef} args={[grassGeo, grassMat, 750]} receiveShadow />
       <instancedMesh ref={rockRef} args={[undefined, undefined, 160]} castShadow receiveShadow>
         <dodecahedronGeometry args={[0.5, 1]} />
         <meshStandardMaterial
@@ -365,10 +220,6 @@ const FantasyGroundScatter: React.FC<{ platforms: PlatformBox[] }> = ({ platform
           emissiveIntensity={2.1}
           toneMapped={false}
         />
-      </instancedMesh>
-      <instancedMesh ref={leafRef} args={[undefined, undefined, 180]}>
-        <planeGeometry args={[0.2, 0.12]} />
-        <meshStandardMaterial color="#d97706" emissive="#92400e" emissiveIntensity={0.18} roughness={0.82} side={THREE.DoubleSide} />
       </instancedMesh>
     </group>
   );
@@ -567,7 +418,8 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
           />
         </mesh>
 
-        {/* Instanced 3D Grass (wind sway), Rocks, Ferns, Glowing Mushrooms & Fallen Leaves */}
+        {/* High-Density GPU Wind Grass (10,500 curved blades + player bending) & Ground Scatter */}
+        <PremiumWindGrass platforms={platforms} sampleValleyHeight={sampleValleyHeight} />
         <FantasyGroundScatter platforms={platforms} />
 
         {/* Soft radial golden-emerald firefly pollen embers */}
