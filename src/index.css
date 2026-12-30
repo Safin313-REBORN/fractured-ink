@@ -1,0 +1,72 @@
+:root {
+  --cyan: #22d3ee;
+  --cyan-bright: #67e8f9;
+  --emerald: #34d399;
+  --gold: #f5b942;
+  --gold-bright: #fde68a;
+  --ink-dark: #05080d;
+  --font-scifi: 'Orbitron', system-ui, sans-serif;
+  --font-mythic: 'Cinzel', Georgia, serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink-dark);
+  color: #e6f1f8;
+  font-family: var(--font-body);
+  user-select: none;
+}
+
+.font-scifi { font-family: var(--font-scifi); }
+.font-mythic { font-family: var(--font-mythic); }
+.font-mono-tech { font-family: var(--font-mono); }
+
+@keyframes shiftFlashCyan {
+  0% { opacity: 0.72; box-shadow: inset 0 0 140px rgba(34, 211, 238, 0.9); }
+  100% { opacity: 0; box-shadow: inset 0 0 0 rgba(34, 211, 238, 0); }
+}
+
+@keyframes shiftFlashInk {
+  0% { opacity: 0.72; box-shadow: inset 0 0 140px rgba(52, 211, 153, 0.85), inset 0 0 220px rgba(245, 185, 66, 0.55); }
+  100% { opacity: 0; box-shadow: inset 0 0 0 rgba(52, 211, 153, 0); }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.anim-flash-scifi {
+  animation: shiftFlashCyan 0.42s ease-out forwards;
+}
+
+.anim-flash-fantasy {
+  animation: shiftFlashInk 0.48s ease-out forwards;
+}
+
+.anim-fade-in-up {
+  animation: fadeInUp 0.28s ease-out both;
+}
+
+.fi-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.fi-scroll::-webkit-scrollbar-track {
+  background: rgba(10, 16, 25, 0.65);
+}
+.fi-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(34, 211, 238, 0.55), rgba(245, 185, 66, 0.55));
+  border-radius: 3px;
+}

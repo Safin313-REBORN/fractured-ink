@@ -1,0 +1,58 @@
+{
+  "ch1_intro": [
+    {
+      "speaker": "rayan",
+      "text": "Aether Corp Sub-Level 9. Three firewalls between me and Maya’s neural backup. Stay surgical."
+    },
+    {
+      "speaker": "rayan",
+      "text": "Use [WASD] to move, [SPACE] to jump, and [J] to slice the amber terminal guarding Laser Gate 01."
+    }
+  ],
+  "ch1_fracture": [
+    {
+      "speaker": "maya",
+      "text": "Bhaiya! Stop staring at the red lasers—hit [TAB] or [SPACE + SHIFT]! My sketchbook is right underneath!"
+    },
+    {
+      "speaker": "rayan",
+      "text": "Maya…? That shouldn’t be possible. The vault just bled straight into watercolor…"
+    }
+  ],
+  "ch1_archivist": [
+    {
+      "speaker": "archivist",
+      "text": "UNAUTHORIZED ARCHITECT DETECTED. MR. RAYAN, YOU ARE TRESPASSING IN GRIEF."
+    },
+    {
+      "speaker": "maya",
+      "text": "Through the rift portal ahead! Don’t let it lock us inside!"
+    }
+  ],
+  "ch2_intro": [
+    {
+      "speaker": "maya",
+      "text": "Welcome to Ink & Static! Jump on your cyan steel bridge, then hit [TAB] mid-air to catch my glowing roots!"
+    },
+    {
+      "speaker": "rayan",
+      "text": "Zero-frame swap—full velocity preserved. Okay, Maya. Let’s see what your world can do."
+    }
+  ],
+  "ch2_bloom": [
+    {
+      "speaker": "maya",
+      "text": "Those purple blocks are corrupted ink. Switch to me and press [E] or [J] to unleash Ink Bloom!"
+    }
+  ],
+  "ch2_goal": [
+    {
+      "speaker": "archivist",
+      "text": "DUAL-LAYER ANOMALY ESCALATING. DEPLOYING FIREWALL SENTINEL."
+    },
+    {
+      "speaker": "rayan",
+      "text": "Reach the Convergence Gate. We fight it together."
+    }
+  ]
+}

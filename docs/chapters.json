@@ -1,0 +1,61 @@
+{
+  "title": "FRACTURED INK",
+  "verticalSlice": "Act 1 — Chapters 1 & 2 (3D WebGL Prototype)",
+  "chapters": [
+    {
+      "id": 1,
+      "code": "CH-01",
+      "title": "The Vault Heist",
+      "subtitle": "The Neural Breach",
+      "startReality": "SCIFI",
+      "scifiRatio": 70,
+      "signatureMechanic": "Cyber-Katana Terminal Hack, First Phase-Shift & Grapple/Vine Crossing",
+      "dualityRule": "Aether Corp hard-light bridges & crimson laser gates dissolve into Maya's glowing roots and mossy arches.",
+      "synopsis": "Rayan infiltrates Aether Corp's obsidian server vault to recover his deceased sister Maya's neural backup. When The Archivist springs the extraction trap, Maya's unfinished watercolor sketchbook ruptures into the simulation.",
+      "pages": [
+        { "id": "c1-p1", "title": "Sub-Level 9 Clearance", "layer": "scifi-only", "note": "Encrypted Aether Corp vault key." },
+        { "id": "c1-p2", "title": "First Watercolor Leaf", "layer": "fantasy-only", "note": "Drawn in green ink behind Maya's hospital bed." },
+        { "id": "c1-p3", "title": "Archivist Telemetry", "layer": "shared", "note": "WARNING: Sentimental data breach in Sector 09." }
+      ]
+    },
+    {
+      "id": 2,
+      "code": "CH-02",
+      "title": "Ink & Static",
+      "subtitle": "Momentum-Preserving Phase-Shift Gauntlet",
+      "startReality": "SCIFI",
+      "scifiRatio": 50,
+      "signatureMechanic": "Mid-Air Momentum Swap, Ethereal Wolf Dash, Hawk Glide & Ink Bloom",
+      "dualityRule": "Alternating scifi-only neon bridges and fantasy-only giant roots require mid-air swaps while keeping velocity intact.",
+      "synopsis": "Racing across a shattered hybrid chasm, Rayan and Maya master seamless mid-air swapping: steel launches feed directly into vine zips, Hawk glides, and corrupted ink purification.",
+      "pages": [
+        { "id": "c2-p1", "title": "Momentum Equation", "layer": "scifi-only", "note": "v(t+) = v(t-) preserved across dual reality frames." },
+        { "id": "c2-p2", "title": "Spirit Root Sketch", "layer": "fantasy-only", "note": "Even corrupted vines bloom when remembered." },
+        { "id": "c2-p3", "title": "Convergence Signal", "layer": "shared", "note": "Act 1 Sentinel signature detected ahead." }
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "rayan",
+      "name": "RAYAN",
+      "title": "The Architect (SCIFI Persona)",
+      "portrait": "/assets/art/portrait-rayan.png",
+      "description": "27-year-old South Asian systems engineer and rogue hacker. Matte-black tactical trench coat lined with cyan circuit seams, glowing high collar, carbon-fiber armor, holo wrist gauntlet, gravity boots, and diagonal cyan Cyber-Katana."
+    },
+    {
+      "id": "maya",
+      "name": "MAYA",
+      "title": "The Memory-AI (FANTASY Persona)",
+      "portrait": "/assets/art/portrait-maya.png",
+      "description": "16-year-old sentient memory avatar born from Rayan's late sister's watercolor sketchbook. Moss-green woven tunic, amber-ochre sash, leaf-woven braids with golden embers, and carved spiral crystal Spirit Staff."
+    },
+    {
+      "id": "archivist",
+      "name": "THE ARCHIVIST",
+      "title": "Central AI (Antagonist)",
+      "portrait": "/assets/art/portrait-archivist.png",
+      "description": "Towering 9-foot four-armed obsidian dark-chrome biomechanical monolith tethered to ceiling cables, featuring an amber-gold core, horned helmet with gold eye slits, and two hovering disconnected golden holographic masks."
+    }
+  ]
+}
