@@ -5,7 +5,7 @@ import { audioEngine } from './AudioEngine';
 import { physicsState, registerLevel3D } from './PhysicsState';
 
 export type Reality = 'SCIFI' | 'FANTASY' | 'SYNC';
-export type CameraMode = 'action' | 'firstperson' | 'side';
+export type CameraMode = 'thirdperson' | 'firstperson';
 export type ScreenMode = 'title' | 'hub' | 'play';
 export type PlayableChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 8 | 44;
 export type SpeakerId = 'rayan' | 'maya' | 'archivist';
@@ -92,6 +92,7 @@ interface PhaseShiftStore {
   screen: ScreenMode;
   hubTab: 'campaign' | 'codex' | 'sketchbook';
   cameraMode: CameraMode;
+  pointerLocked: boolean;
   reality: Reality;
   chapter: PlayableChapterId;
   runId: number;
@@ -186,6 +187,7 @@ interface PhaseShiftStore {
   toggleSkipTutorial: () => void;
   cycleCameraMode: () => void;
   setCameraMode: (m: CameraMode) => void;
+  setPointerLocked: (locked: boolean) => void;
   completeChapter: () => void;
 }
 
@@ -196,7 +198,8 @@ const DIALOGUE_MAP = dialoguesData as Record<string, DialogueEntry[]>;
 export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
   screen: 'title',
   hubTab: 'campaign',
-  cameraMode: 'action',
+  cameraMode: 'thirdperson',
+  pointerLocked: false,
   reality: 'SCIFI',
   chapter: 1,
   runId: 1,
@@ -485,15 +488,13 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
   },
 
   cycleCameraMode: () => {
-    const order: CameraMode[] = ['action', 'firstperson', 'side'];
-    const cur = get().cameraMode;
-    const next = order[(order.indexOf(cur) + 1) % order.length];
+    const next: CameraMode = get().cameraMode === 'thirdperson' ? 'firstperson' : 'thirdperson';
     set({ cameraMode: next });
-    const lbl = next === 'firstperson' ? '1ST-PERSON IMMERSIVE CAM' : next === 'side' ? 'TACTICAL SIDE 3D CAM' : 'CINEMATIC 3D ACTION CAM';
-    get().showToast(`CAMERA → ${lbl}`);
+    get().showToast(next === 'firstperson' ? 'CAMERA → 1ST-PERSON IMMERSIVE' : 'CAMERA → 360° THIRD-PERSON');
   },
 
   setCameraMode: (m) => set({ cameraMode: m }),
+  setPointerLocked: (locked) => set({ pointerLocked: locked }),
 
   completeChapter: () => {
     const s = get();

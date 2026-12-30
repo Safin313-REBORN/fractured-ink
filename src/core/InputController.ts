@@ -7,9 +7,17 @@ class InputControllerClass {
   private queued = new Set<string>();
   private initialized = false;
   private lastGamepadR1 = false;
+
+  // 360° Orbit Camera state (Pointer Lock + Mouse-Drag fallback)
+  private pointerLocked = false;
+  private draggingOrbit = false;
+  private dragButton = -1;
+  private dragMovedPx = 0;
+  private lastClientX = 0;
+  private lastClientY = 0;
+  private orbitDeltaX = 0;
+  private orbitDeltaY = 0;
   private lookMoved = false;
-  private lookOffsetX = 0;
-  private lookOffsetY = 0;
 
   public init(): void {
     if (this.initialized) return;
@@ -18,7 +26,9 @@ class InputControllerClass {
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('mousedown', this.handleMouseDown);
     window.addEventListener('mousemove', this.handleMouseMove);
+    window.addEventListener('mouseup', this.handleMouseUp);
     window.addEventListener('contextmenu', this.handleContextMenu);
+    document.addEventListener('pointerlockchange', this.handlePointerLockChange);
   }
 
   public dispose(): void {
@@ -28,13 +38,34 @@ class InputControllerClass {
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('mousedown', this.handleMouseDown);
     window.removeEventListener('mousemove', this.handleMouseMove);
+    window.removeEventListener('mouseup', this.handleMouseUp);
     window.removeEventListener('contextmenu', this.handleContextMenu);
+    document.removeEventListener('pointerlockchange', this.handlePointerLockChange);
+  }
+
+  public isPointerLocked(): boolean {
+    return this.pointerLocked;
   }
 
   private performSwap(): void {
     const store = usePhaseShiftStore.getState();
     store.triggerPhaseShift([physicsState.pos.x, physicsState.pos.y + 1, physicsState.pos.z]);
     resolveSwapUnstuck(usePhaseShiftStore.getState().reality);
+  }
+
+  private handlePointerLockChange = (): void => {
+    const locked = Boolean(document.pointerLockElement);
+    this.pointerLocked = locked;
+    usePhaseShiftStore.getState().setPointerLocked(locked);
+    if (!locked) {
+      this.draggingOrbit = false;
+      this.dragButton = -1;
+    }
+  };
+
+  private canInteract3D(): boolean {
+    const s = usePhaseShiftStore.getState();
+    return s.screen === 'play' && !s.paused && !s.settingsOpen && !s.codexOpen && !s.helpOpen && !s.chapterCleared && !s.failed && !s.activeDialogue;
   }
 
   private handleKeyDown = (e: KeyboardEvent): void => {
@@ -53,22 +84,17 @@ class InputControllerClass {
       return;
     }
 
-    // 0-Latency Phase-Shift: Tab, Q, OR Space+Shift
+    // 0-Latency Phase-Shift: Tab or Q (Space+Shift removed so Sprint+Jump never swaps accidentally!)
     if (isFresh && (code === 'Tab' || code === 'KeyQ')) {
-      this.performSwap();
-      return;
-    }
-    if (isFresh && ((code === 'ShiftLeft' || code === 'ShiftRight') && this.held.has('Space'))) {
-      this.performSwap();
-      return;
-    }
-    if (isFresh && code === 'Space' && (this.held.has('ShiftLeft') || this.held.has('ShiftRight'))) {
       this.performSwap();
       return;
     }
 
     if (isFresh) {
       if (code === 'Escape' || code === 'KeyP') {
+        if (document.pointerLockElement) {
+          document.exitPointerLock?.();
+        }
         if (store.settingsOpen) store.toggleSettings();
         else if (store.codexOpen) store.toggleCodex();
         else if (store.helpOpen) store.toggleHelp();
@@ -106,19 +132,81 @@ class InputControllerClass {
   private handleMouseDown = (e: MouseEvent): void => {
     const target = e.target as HTMLElement | null;
     if (target && target.closest('button, input, a')) return;
-    if (usePhaseShiftStore.getState().screen !== 'play') return;
+    if (!this.canInteract3D()) return;
     audioEngine.unlock();
-    if (e.button === 0) this.queued.add('KeyJ');
-    if (e.button === 2) this.queued.add('KeyK');
+
+    if (this.pointerLocked) {
+      if (e.button === 0) this.queued.add('KeyJ');
+      if (e.button === 2) this.queued.add('KeyK');
+      return;
+    }
+
+    // Track drag for fallback 360° camera orbit (both right-click drag & left-click drag)
+    this.draggingOrbit = true;
+    this.dragButton = e.button;
+    this.dragMovedPx = 0;
+    this.lastClientX = e.clientX;
+    this.lastClientY = e.clientY;
   };
 
   private handleMouseMove = (e: MouseEvent): void => {
-    if (usePhaseShiftStore.getState().screen !== 'play') return;
-    if (Math.abs(e.movementX) > 2 || Math.abs(e.movementY) > 2) {
-      this.lookMoved = true;
+    if (!this.canInteract3D()) return;
+
+    if (this.pointerLocked) {
+      const dx = e.movementX || 0;
+      const dy = e.movementY || 0;
+      if (Math.abs(dx) > 0 || Math.abs(dy) > 0) {
+        this.orbitDeltaX += dx;
+        this.orbitDeltaY += dy;
+        this.lookMoved = true;
+      }
+      return;
     }
-    this.lookOffsetX = ((e.clientX / Math.max(1, window.innerWidth)) - 0.5) * 1.4;
-    this.lookOffsetY = ((e.clientY / Math.max(1, window.innerHeight)) - 0.5) * 0.6;
+
+    if (this.draggingOrbit) {
+      const fallbackDx = e.clientX - this.lastClientX;
+      const fallbackDy = e.clientY - this.lastClientY;
+      this.lastClientX = e.clientX;
+      this.lastClientY = e.clientY;
+      const dx = e.movementX ? e.movementX : fallbackDx;
+      const dy = e.movementY ? e.movementY : fallbackDy;
+      this.dragMovedPx += Math.hypot(dx, dy);
+      if (Math.abs(dx) > 0 || Math.abs(dy) > 0) {
+        this.orbitDeltaX += dx;
+        this.orbitDeltaY += dy;
+        this.lookMoved = true;
+      }
+    }
+  };
+
+  private handleMouseUp = (e: MouseEvent): void => {
+    if (!this.draggingOrbit) return;
+    const target = e.target as HTMLElement | null;
+    const wasDrag = this.dragMovedPx > 6;
+    const btn = this.dragButton;
+    this.draggingOrbit = false;
+    this.dragButton = -1;
+
+    if (target && target.closest('button, input, a')) return;
+    if (!this.canInteract3D()) return;
+
+    if (!wasDrag) {
+      // Short left-click on canvas locks pointer for seamless 360° mouse look & fires attack
+      if (btn === 0) {
+        const canvas = document.querySelector('canvas');
+        if (canvas && !document.pointerLockElement && canvas.requestPointerLock) {
+          try {
+            const res = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+            if (res && typeof res.catch === 'function') res.catch(() => {});
+          } catch {
+            // Pointer lock may be declined in headless browsers; drag fallback handles orbit
+          }
+        }
+        this.queued.add('KeyJ');
+      } else if (btn === 2) {
+        this.queued.add('KeyK');
+      }
+    }
   };
 
   private handleContextMenu = (e: MouseEvent): void => {
@@ -150,24 +238,38 @@ class InputControllerClass {
 
     const right = this.held.has('KeyD') || this.held.has('ArrowRight') ? 1 : 0;
     const left = this.held.has('KeyA') || this.held.has('ArrowLeft') ? 1 : 0;
-    const down = this.held.has('KeyS') || this.held.has('ArrowDown') ? 1 : 0;
-    const up = this.held.has('KeyW') || this.held.has('ArrowUp') ? 1 : 0;
+    const forward = this.held.has('KeyW') || this.held.has('ArrowUp') ? 1 : 0;
+    const backward = this.held.has('KeyS') || this.held.has('ArrowDown') ? 1 : 0;
+
+    // Optional keyboard camera orbit fallback ([ / ])
+    const keyOrbit =
+      (this.held.has('BracketRight') ? 14 : 0) - (this.held.has('BracketLeft') ? 14 : 0);
 
     const sprintHeld = this.held.has('ShiftLeft') || this.held.has('ShiftRight');
     const lookNudge = this.consume('KeyV');
-    const cameraLooked = this.lookMoved || lookNudge;
+    const dx = this.orbitDeltaX + keyOrbit + (lookNudge ? 60 : 0);
+    const dy = this.orbitDeltaY;
+    this.orbitDeltaX = 0;
+    this.orbitDeltaY = 0;
+
+    const cameraLooked = this.lookMoved || lookNudge || Math.abs(keyOrbit) > 0;
     this.lookMoved = false;
 
     return {
+      moveForward: forward - backward,
+      moveRight: right - left,
       moveX: right - left,
-      moveZ: down - up,
+      moveZ: backward - forward,
+      orbitDeltaX: dx,
+      orbitDeltaY: dy,
+      pointerLocked: this.pointerLocked,
       jumpPressed: this.consume('Space'),
       jumpHeld: this.held.has('Space'),
       sprintHeld,
       sprintPressed: this.consume('ShiftLeft', 'ShiftRight'),
       cameraLooked,
-      lookOffsetX: this.lookOffsetX + (lookNudge ? 0.6 : 0),
-      lookOffsetY: this.lookOffsetY,
+      lookOffsetX: 0,
+      lookOffsetY: 0,
       attackPressed: this.consume('KeyJ'),
       secondaryPressed: this.consume('KeyK'),
       interactPressed: this.consume('KeyE', 'KeyL'),

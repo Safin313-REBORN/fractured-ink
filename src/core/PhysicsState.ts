@@ -92,9 +92,16 @@ export interface Projectile3D {
   isWave?: boolean;
 }
 
+export type LocomotionState = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'land';
+
 export interface InputSnapshot {
+  moveForward: number;
+  moveRight: number;
   moveX: number;
   moveZ: number;
+  orbitDeltaX: number;
+  orbitDeltaY: number;
+  pointerLocked: boolean;
   jumpPressed: boolean;
   jumpHeld: boolean;
   sprintHeld?: boolean;
@@ -120,6 +127,15 @@ export const physicsState = {
   pos: { x: 0, y: 1.5, z: 0 },
   vel: { x: 0, y: 0, z: 0 },
   facingYaw: Math.PI / 2,
+  targetYaw: Math.PI / 2,
+  turnRate: 0,
+  cameraYaw: Math.PI / 2,
+  cameraPitch: 0.24,
+  cameraArmDist: 5.6,
+  locomotionState: 'idle' as LocomotionState,
+  locomotionCyclePhase: 0,
+  landTimer: 0,
+  lastAirVelY: 0,
   grounded: true,
   jumpsLeft: 2,
   coyoteTimer: 0,
@@ -199,6 +215,15 @@ export function registerLevel3D(setup: LevelSetup3D): void {
   physicsState.pos = { x: setup.spawn[0], y: setup.spawn[1], z: setup.spawn[2] };
   physicsState.vel = { x: 0, y: 0, z: 0 };
   physicsState.facingYaw = Math.PI / 2;
+  physicsState.targetYaw = Math.PI / 2;
+  physicsState.turnRate = 0;
+  physicsState.cameraYaw = Math.PI / 2;
+  physicsState.cameraPitch = 0.24;
+  physicsState.cameraArmDist = 5.6;
+  physicsState.locomotionState = 'idle';
+  physicsState.locomotionCyclePhase = 0;
+  physicsState.landTimer = 0;
+  physicsState.lastAirVelY = 0;
   physicsState.grounded = false;
   physicsState.jumpsLeft = 2;
   physicsState.coyoteTimer = 0;
@@ -574,13 +599,33 @@ export function stepPlayerPhysics(
     }
   }
 
-  // Movement + Sprint/Slide boost on Shift
-  const moveLen = Math.hypot(input.moveX, input.moveZ);
-  const nx = moveLen > 0 ? input.moveX / moveLen : 0;
-  const nz = moveLen > 0 ? input.moveZ / moveLen : 0;
+  // 360° Orbit Camera angle update (unclamped yaw, pitch clamped -25°..+65°; NEVER reset on Phase-Shift!)
+  const ORBIT_SENS = 0.0034;
+  if (input.orbitDeltaX !== 0 || input.orbitDeltaY !== 0) {
+    s.cameraYaw -= input.orbitDeltaX * ORBIT_SENS;
+    s.cameraPitch = Math.max(-0.28, Math.min(1.08, s.cameraPitch + input.orbitDeltaY * ORBIT_SENS));
+  }
+
+  // Camera-relative 360° movement basis vectors
+  const fwdX = Math.sin(s.cameraYaw);
+  const fwdZ = Math.cos(s.cameraYaw);
+  const rightX = -Math.cos(s.cameraYaw);
+  const rightZ = Math.sin(s.cameraYaw);
+  const rawX = fwdX * input.moveForward + rightX * input.moveRight;
+  const rawZ = fwdZ * input.moveForward + rightZ * input.moveRight;
+  const moveLen = Math.hypot(rawX, rawZ);
+  const nx = moveLen > 0.001 ? rawX / moveLen : 0;
+  const nz = moveLen > 0.001 ? rawZ / moveLen : 0;
+
+  // Smooth shortest-angle character rotation toward movement vector
   if (moveLen > 0.05) {
-    s.facingYaw = Math.atan2(nx, nz);
+    s.targetYaw = Math.atan2(nx, nz);
+    const diff = Math.atan2(Math.sin(s.targetYaw - s.facingYaw), Math.cos(s.targetYaw - s.facingYaw));
+    s.facingYaw += diff * Math.min(1, 11.5 * dt);
+    s.turnRate = diff;
     if (cb.chapter === 1) cb.onTutorialStep?.('c1_move');
+  } else {
+    s.turnRate *= Math.max(0, 1 - 12 * dt);
   }
   if (input.sprintPressed || input.sprintHeld) {
     if (cb.chapter === 1) cb.onTutorialStep?.('c1_sprint');
@@ -589,8 +634,9 @@ export function stepPlayerPhysics(
     cb.onTutorialStep?.('c1_camera');
   }
 
-  const sprintBoost = input.sprintHeld ? 1.38 : 1.0;
-  const maxSpeed = (isSync ? 11.2 : isSci ? 9.8 : 9.2) * sprintBoost;
+  // Natural Walk (5.4 m/s) vs Sprint Run (10.4 m/s, 11.2 in SYNC)
+  const isSprinting = Boolean(input.sprintHeld);
+  const maxSpeed = isSprinting ? (isSync ? 11.2 : 10.4) : 5.4;
   const accel = s.grounded ? 52 : 28;
 
   if (s.grappleActive && s.grappleTarget) {
@@ -675,16 +721,18 @@ export function stepPlayerPhysics(
     if (s.gravityInverted && s.vel.y > 14) s.vel.y = 14;
   }
 
-  // Integrate X / Z
+  // Integrate X / Z (wider Z freedom for 360° maneuvering)
   s.pos.x += s.vel.x * dt;
   resolveAxis('x', reality);
   s.pos.z += s.vel.z * dt;
-  if (s.pos.z < -6.8) { s.pos.z = -6.8; s.vel.z = 0; }
-  if (s.pos.z > 6.8) { s.pos.z = 6.8; s.vel.z = 0; }
+  if (s.pos.z < -8.5) { s.pos.z = -8.5; s.vel.z = 0; }
+  if (s.pos.z > 8.5) { s.pos.z = 8.5; s.vel.z = 0; }
   resolveAxis('z', reality);
 
   // Integrate Y
   const prevY = s.pos.y;
+  const prevGrounded = s.grounded;
+  const prevVelY = s.vel.y;
   s.pos.y += s.vel.y * dt;
   s.grounded = false;
 
@@ -721,6 +769,28 @@ export function stepPlayerPhysics(
         s.vel.y = 0;
       }
     }
+  }
+
+  // Locomotion state machine + landing impact timer (shared across Rayan ↔ Maya swaps!)
+  s.landTimer = Math.max(0, s.landTimer - dt);
+  if (!prevGrounded && s.grounded && prevVelY < -3.5) {
+    s.landTimer = 0.22;
+    s.lastAirVelY = Math.abs(prevVelY);
+  }
+  const hSpdNow = Math.hypot(s.vel.x, s.vel.z);
+  if (!s.grounded) {
+    s.locomotionState = s.vel.y > 0.8 ? 'jump' : 'fall';
+  } else if (s.landTimer > 0 && hSpdNow < 1.5) {
+    s.locomotionState = 'land';
+  } else if (hSpdNow > 6.4 || (isSprinting && hSpdNow > 3.2)) {
+    s.locomotionState = 'run';
+  } else if (hSpdNow > 0.35) {
+    s.locomotionState = 'walk';
+  } else {
+    s.locomotionState = 'idle';
+  }
+  if (s.grounded && hSpdNow > 0.35) {
+    s.walkCycle += hSpdNow * dt * 1.15;
   }
 
   // Hazards & Goal

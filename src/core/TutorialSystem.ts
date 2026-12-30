@@ -35,13 +35,13 @@ export const CHAPTER_TUTORIALS: Partial<Record<PlayableChapterId, ChapterTutoria
       { id: 'c1_move', keyLabel: 'WASD', label: 'Move & Strafe', hint: 'Press W/A/S/D or Arrow keys' },
       { id: 'c1_jump', keyLabel: 'SPACE', label: 'Jump / Double-Jump', hint: 'Leap over server ledges' },
       { id: 'c1_sprint', keyLabel: 'SHIFT', label: 'Sprint / Slide', hint: 'Tap or hold Shift to boost speed' },
-      { id: 'c1_camera', keyLabel: 'MOUSE / V', label: 'Camera Look', hint: 'Move mouse or press V to pan' },
+      { id: 'c1_camera', keyLabel: 'MOUSE / DRAG', label: 'Orbit 360° Camera', hint: 'Click to lock or drag mouse to orbit 360°' },
     ],
     prompts: [
       { id: 'wp-c1-move', stepId: 'c1_move', pos: [0.0, 4.1, -2.5], keyText: 'WASD', title: 'MOVE', subtext: 'Infiltrate the vault deck', theme: 'scifi' },
       { id: 'wp-c1-jump', stepId: 'c1_jump', pos: [4.2, 4.8, -2.5], keyText: 'SPACE', title: 'JUMP x2', subtext: 'Clear laser gaps', theme: 'scifi' },
-      { id: 'wp-c1-sprint', stepId: 'c1_sprint', pos: [8.4, 4.1, -2.5], keyText: 'SHIFT', title: 'SPRINT', subtext: 'Burst slide forward', theme: 'scifi' },
-      { id: 'wp-c1-cam', stepId: 'c1_camera', pos: [12.6, 5.2, -2.5], keyText: 'MOUSE / V', title: 'CAMERA', subtext: 'Scan ahead for threats', theme: 'dual' },
+      { id: 'wp-c1-sprint', stepId: 'c1_sprint', pos: [8.4, 4.1, -2.5], keyText: 'SHIFT', title: 'SPRINT', subtext: 'Burst run forward', theme: 'scifi' },
+      { id: 'wp-c1-cam', stepId: 'c1_camera', pos: [12.6, 5.2, -2.5], keyText: 'MOUSE / DRAG', title: '360° ORBIT', subtext: 'Look freely around hero', theme: 'dual' },
     ],
   },
 

@@ -181,34 +181,35 @@ export const LEVELS_3D: Record<PlayableChapterId, LevelSetup3D> = {
 
   // CH 8: BOSS — THE FIREWALL SENTINEL (3-Phase Dual-Core 3D Boss Arena!)
   8: {
-    spawn: [-5.5, 1.8, 0],
+    spawn: [-5.5, 1.8, 0.5],
     allowSync: true,
     startSyncCharge: 55,
     platforms: [
-      { id: 'c8-floor', pos: [0, 0, 0], size: [22.0, 1.4, 8.0], layer: 'shared', kind: 'solid' },
-      { id: 'c8-left', pos: [-6.8, 3.0, 0], size: [4.2, 0.7, 3.6], layer: 'shared', kind: 'solid' },
-      { id: 'c8-right', pos: [6.8, 3.0, 0], size: [4.2, 0.7, 3.6], layer: 'shared', kind: 'solid' },
-      { id: 'c8-mid-s', pos: [-4.6, 4.2, 0], size: [3.2, 0.55, 3.0], layer: 'scifi-only', kind: 'solid' },
-      { id: 'c8-mid-f', pos: [4.6, 4.2, 0], size: [3.2, 0.55, 3.0], layer: 'fantasy-only', kind: 'solid' },
-      { id: 'c8-padL', pos: [-9.2, 0.9, 0], size: [2.2, 0.45, 2.2], layer: 'shared', kind: 'bounce', bouncePower: 16.5 },
-      { id: 'c8-padR', pos: [9.2, 0.9, 0], size: [2.2, 0.45, 2.2], layer: 'shared', kind: 'bounce', bouncePower: 16.5 },
-      { id: 'c8-gn1', pos: [-5.0, 6.8, 0], size: [1.1, 1.1, 1.1], layer: 'scifi-only', kind: 'grappleNode' },
-      { id: 'c8-va1', pos: [5.0, 6.8, 0], size: [1.1, 1.1, 1.1], layer: 'fantasy-only', kind: 'vineAnchor' },
+      { id: 'c8-floor', pos: [0, 0, 0], size: [24.0, 1.4, 11.0], layer: 'shared', kind: 'solid' },
+      // Flanking high ledges placed behind center sightline (z = -3.4) so 360° TPS camera has a crystal-clear view of the 4.20m Boss!
+      { id: 'c8-left', pos: [-8.2, 3.1, -3.4], size: [4.2, 0.7, 3.4], layer: 'shared', kind: 'solid' },
+      { id: 'c8-right', pos: [8.2, 3.1, -3.4], size: [4.2, 0.7, 3.4], layer: 'shared', kind: 'solid' },
+      { id: 'c8-mid-s', pos: [-3.8, 4.4, -3.8], size: [3.4, 0.55, 2.8], layer: 'scifi-only', kind: 'solid' },
+      { id: 'c8-mid-f', pos: [3.8, 4.4, -3.8], size: [3.4, 0.55, 2.8], layer: 'fantasy-only', kind: 'solid' },
+      { id: 'c8-padL', pos: [-9.8, 0.9, -1.8], size: [2.2, 0.45, 2.2], layer: 'shared', kind: 'bounce', bouncePower: 16.5 },
+      { id: 'c8-padR', pos: [9.8, 0.9, -1.8], size: [2.2, 0.45, 2.2], layer: 'shared', kind: 'bounce', bouncePower: 16.5 },
+      { id: 'c8-gn1', pos: [-4.6, 6.8, -2.5], size: [1.1, 1.1, 1.1], layer: 'scifi-only', kind: 'grappleNode' },
+      { id: 'c8-va1', pos: [4.6, 6.8, -2.5], size: [1.1, 1.1, 1.1], layer: 'fantasy-only', kind: 'vineAnchor' },
     ],
     boss: {
       kind: 'firewall-sentinel',
       name: 'THE FIREWALL SENTINEL',
       subtitle: 'Act 1 Dual-Core Enforcer',
-      pos: [0, 2.75, 0],
+      pos: [1.2, 2.75, 0],
       scifiHp: 14,
       scifiMaxHp: 14,
       fantasyHp: 14,
       fantasyMaxHp: 14,
     },
     collectibles: [
-      { id: 'c8-p1', title: 'Sentinel Log A', pos: [-6.8, 4.6, 0], layer: 'scifi-only' },
-      { id: 'c8-p2', title: 'Sentinel Rune B', pos: [6.8, 4.6, 0], layer: 'fantasy-only' },
-      { id: 'c8-p3', title: 'Fractured Key', pos: [0, 6.6, 0], layer: 'shared' },
+      { id: 'c8-p1', title: 'Sentinel Log A', pos: [-8.2, 4.7, -3.4], layer: 'scifi-only' },
+      { id: 'c8-p2', title: 'Sentinel Rune B', pos: [8.2, 4.7, -3.4], layer: 'fantasy-only' },
+      { id: 'c8-p3', title: 'Fractured Key', pos: [0, 6.6, -3.4], layer: 'shared' },
     ],
     dialogueZones: [
       {

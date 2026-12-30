@@ -144,17 +144,17 @@ const BossDualRig: React.FC<{
         <primitive object={norm.wrapper} />
       </group>
       {/* Menacing dark obsidian armored helm visor mask & twin horned crests (fully encases GLB cartoon eyes!) */}
-      <group position={[0, 1.56, 0.56]}>
+      <group position={[0, 1.46, 0.56]}>
         <mesh>
-          <boxGeometry args={[1.66, 0.74, 0.96]} />
+          <boxGeometry args={[1.68, 0.92, 1.02]} />
           <meshStandardMaterial
             color={mode === 'SCIFI' ? '#090f1a' : '#1b2b24'}
             metalness={mode === 'SCIFI' ? 0.94 : 0.22}
             roughness={mode === 'SCIFI' ? 0.16 : 0.82}
           />
         </mesh>
-        <mesh position={[0, 0.04, 0.5]}>
-          <boxGeometry args={[1.28, 0.11, 0.06]} />
+        <mesh position={[0, 0.08, 0.53]}>
+          <boxGeometry args={[1.3, 0.11, 0.06]} />
           <meshStandardMaterial
             color={mode === 'SCIFI' ? '#67e8f9' : '#fde68a'}
             emissive={mode === 'SCIFI' ? '#22d3ee' : '#f5b942'}
@@ -163,7 +163,7 @@ const BossDualRig: React.FC<{
           />
         </mesh>
         {[-0.74, 0.74].map((hx, idx) => (
-          <mesh key={idx} position={[hx, 0.56, -0.05]} rotation={[0.15, 0, hx < 0 ? 0.34 : -0.34]}>
+          <mesh key={idx} position={[hx, 0.68, -0.05]} rotation={[0.15, 0, hx < 0 ? 0.34 : -0.34]}>
             <coneGeometry args={[0.16, 1.0, 6]} />
             <meshStandardMaterial
               color={mode === 'SCIFI' ? '#0f172a' : '#26382f'}

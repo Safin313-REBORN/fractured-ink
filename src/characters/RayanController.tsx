@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { useAnimations, useGLTF } from '@react-three/drei';
+import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { HumanoidLocomotion } from '../core/HumanoidLocomotion';
 import {
   applyRayanCyberpunkPBR,
   cloneAndNormalizeGLB,
@@ -11,6 +12,10 @@ import {
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { physicsState } from '../core/PhysicsState';
 
+// Pre-allocated scratch math objects (ZERO per-frame GC allocations)
+const _targetEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const _targetQuat = new THREE.Quaternion();
+
 /**
  * Builds a sleek sculpted Cyber-Katana (real-world ~1.05m total length)
  * with curved tapered steel blade, cyan plasma edge, tsuba guard, and tactical hilt.
@@ -19,12 +24,11 @@ function buildCyberKatana(scaleCompensate = 1): THREE.Group {
   const katana = new THREE.Group();
   katana.scale.setScalar(scaleCompensate);
 
-  // Curved katana blade profile via ExtrudeGeometry
   const bladeShape = new THREE.Shape();
   bladeShape.moveTo(0, 0);
-  bladeShape.lineTo(0.036, 0);
-  bladeShape.quadraticCurveTo(0.048, 0.45, 0.024, 0.86);
-  bladeShape.lineTo(0.002, 0.94); // kissaki tip
+  bladeShape.lineTo(0.038, 0);
+  bladeShape.quadraticCurveTo(0.05, 0.45, 0.026, 0.86);
+  bladeShape.lineTo(0.002, 0.96);
   bladeShape.quadraticCurveTo(0.012, 0.45, -0.004, 0);
   bladeShape.closePath();
 
@@ -46,12 +50,11 @@ function buildCyberKatana(scaleCompensate = 1): THREE.Group {
   blade.castShadow = true;
   katana.add(blade);
 
-  // Glowing cyan plasma cutting edge along blade spine
   const edgeCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0.022, 0.05, 0),
-    new THREE.Vector3(0.034, 0.44, 0),
-    new THREE.Vector3(0.011, 0.86, 0),
-    new THREE.Vector3(-0.013, 0.94, 0),
+    new THREE.Vector3(0.035, 0.44, 0),
+    new THREE.Vector3(0.012, 0.86, 0),
+    new THREE.Vector3(-0.013, 0.96, 0),
   ]);
   const edgeGeo = new THREE.TubeGeometry(edgeCurve, 20, 0.016, 6, false);
   const plasmaMat = new THREE.MeshStandardMaterial({
@@ -62,29 +65,26 @@ function buildCyberKatana(scaleCompensate = 1): THREE.Group {
   });
   katana.add(new THREE.Mesh(edgeGeo, plasmaMat));
 
-  // Tsuba cross-guard
-  const guardGeo = new THREE.BoxGeometry(0.11, 0.02, 0.06);
-  const guard = new THREE.Mesh(guardGeo, new THREE.MeshStandardMaterial({
-    color: '#1e293b',
-    emissive: '#06b6d4',
-    emissiveIntensity: 1.2,
-    metalness: 0.9,
-    roughness: 0.25,
-  }));
+  const guard = new THREE.Mesh(
+    new THREE.BoxGeometry(0.11, 0.02, 0.06),
+    new THREE.MeshStandardMaterial({
+      color: '#1e293b',
+      emissive: '#06b6d4',
+      emissiveIntensity: 1.2,
+      metalness: 0.9,
+      roughness: 0.25,
+    })
+  );
   guard.position.set(0.002, 0.03, 0);
   katana.add(guard);
 
-  // Tactical wrapped hilt
-  const hiltGeo = new THREE.CylinderGeometry(0.016, 0.018, 0.24, 10);
-  const hilt = new THREE.Mesh(hiltGeo, new THREE.MeshStandardMaterial({
-    color: '#090d14',
-    roughness: 0.72,
-    metalness: 0.35,
-  }));
+  const hilt = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.018, 0.24, 10),
+    new THREE.MeshStandardMaterial({ color: '#090d14', roughness: 0.72, metalness: 0.35 })
+  );
   hilt.position.set(0.002, -0.1, 0);
   katana.add(hilt);
 
-  // Pommel cyan beacon
   const pommel = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.022, 0),
     new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#22d3ee', emissiveIntensity: 2.6, toneMapped: false })
@@ -97,8 +97,9 @@ function buildCyberKatana(scaleCompensate = 1): THREE.Group {
 
 /**
  * Rayan // The Architect (SCIFI Persona)
- * Real-scale 1.80m rigged humanoid GLB with cyberpunk matte-black & cyan PBR styling,
- * skeletal Idle/Walk/Run animation crossfading, bone-attached Cyber-Katana, and FP viewmodel.
+ * Real-scale 1.80m rigged Mixamo humanoid GLB with full HumanoidLocomotion
+ * (0.20s crossfading, anti-foot-sliding speed scale, Jump/Fall/Land/Lean/Bank kinematics),
+ * smooth quaternion.slerp turning, Cyber-Katana, and FP viewmodel.
  */
 export const RayanController: React.FC = () => {
   const reality = usePhaseShiftStore((s) => s.reality);
@@ -106,14 +107,11 @@ export const RayanController: React.FC = () => {
 
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
-  const modelHostRef = useRef<THREE.Group>(null);
   const fpRef = useRef<THREE.Group>(null);
   const slashRef = useRef<THREE.Mesh>(null);
   const parryRef = useRef<THREE.Mesh>(null);
   const overclockRef = useRef<THREE.Mesh>(null);
-  const currentClipRef = useRef<string>('');
-  const katanaRef = useRef<THREE.Group | null>(null);
-  const katanaBuilt = useMemo(() => buildCyberKatana(1.08), []);
+  const wasActiveRef = useRef(false);
 
   const gltf = useGLTF(MODEL_PATHS.rayan, DRACO_PATH);
   const norm = useMemo(() => {
@@ -122,90 +120,61 @@ export const RayanController: React.FC = () => {
     return res;
   }, [gltf.scene]);
 
+  const locomotion = useMemo(
+    () =>
+      new HumanoidLocomotion(norm.root, gltf.animations, {
+        walkRefSpeed: 2.7,
+        runRefSpeed: 6.8,
+        blendSec: 0.2,
+        hipsDipScale: 1.0,
+      }),
+    [norm.root, gltf.animations]
+  );
+
+  const katanaBuilt = useMemo(() => buildCyberKatana(1.08), []);
   const fpKatana = useMemo(() => buildCyberKatana(0.88), []);
-  const { actions, names } = useAnimations(gltf.animations, modelHostRef);
 
-  // Keep katana ref synced to prominently visible world-scale Cyber-Katana on Rayan's body
   useEffect(() => {
-    katanaRef.current = katanaBuilt;
     return () => {
-      katanaRef.current = null;
+      locomotion.dispose();
     };
-  }, [katanaBuilt]);
+  }, [locomotion]);
 
-  // Start Idle clip cleanly once actions mount
-  useEffect(() => {
-    const idleName = names.find((n) => /idle/i.test(n)) || names[0];
-    if (idleName && actions[idleName]) {
-      actions[idleName]!.reset().fadeIn(0.15).play();
-      currentClipRef.current = idleName;
-    }
-    return () => {
-      Object.values(actions).forEach((a) => a?.stop());
-    };
-  }, [actions, names]);
-
-  useFrame(() => {
+  useFrame((_, rawDt) => {
+    const dt = Math.min(0.05, rawDt);
     const s = physicsState;
     if (!rootRef.current) return;
     const active = reality === 'SCIFI' || reality === 'SYNC';
     rootRef.current.visible = active;
-    if (!active) return;
+
+    locomotion.update(dt, active, true);
+    if (!active) {
+      wasActiveRef.current = false;
+      return;
+    }
 
     rootRef.current.position.set(s.pos.x, s.pos.y, s.pos.z);
-    rootRef.current.rotation.y = s.facingYaw;
-    rootRef.current.rotation.z = s.gravityInverted ? Math.PI : 0;
+    _targetEuler.set(0, s.facingYaw, s.gravityInverted ? Math.PI : 0, 'YXZ');
+    _targetQuat.setFromEuler(_targetEuler);
+
+    if (!wasActiveRef.current) {
+      // Snap immediately on Phase-Shift frame so character never spins from stale rotation
+      rootRef.current.quaternion.copy(_targetQuat);
+      wasActiveRef.current = true;
+    } else {
+      rootRef.current.quaternion.slerp(_targetQuat, 1 - Math.exp(-13 * dt));
+    }
 
     const isFP = cameraMode === 'firstperson';
-    if (bodyRef.current) {
-      bodyRef.current.visible = !isFP;
-    }
+    if (bodyRef.current) bodyRef.current.visible = !isFP;
 
-    // Drive skeletal animation state machine with smooth crossfading
-    const hSpd = Math.hypot(s.vel.x, s.vel.z);
-    let desiredKey = 'Idle';
-    if (!s.grounded) {
-      desiredKey = 'Run';
-    } else if (hSpd > 6.5) {
-      desiredKey = 'Run';
-    } else if (hSpd > 0.65) {
-      desiredKey = 'Walk';
-    }
-    const targetName =
-      names.find((n) => n.toLowerCase() === desiredKey.toLowerCase()) ||
-      names.find((n) => n.toLowerCase().includes(desiredKey.toLowerCase())) ||
-      names[0];
-
-    if (targetName && actions[targetName]) {
-      if (currentClipRef.current !== targetName) {
-        const prev = actions[currentClipRef.current];
-        const next = actions[targetName]!;
-        if (prev) prev.fadeOut(0.16);
-        next.reset().fadeIn(0.16).play();
-        currentClipRef.current = targetName;
-      }
-      const curAction = actions[targetName]!;
-      if (!s.grounded) {
-        curAction.timeScale = 0.25;
-      } else if (desiredKey === 'Run') {
-        curAction.timeScale = THREE.MathUtils.clamp(hSpd / 8.5, 0.85, 1.55);
-      } else if (desiredKey === 'Walk') {
-        curAction.timeScale = THREE.MathUtils.clamp(hSpd / 4.2, 0.75, 1.35);
-      } else {
-        curAction.timeScale = 1.0;
-      }
-    }
-
-    // Dynamic weapon swing rotation when attacking
-    if (katanaRef.current) {
-      if (s.slashTimer > 0) {
-        const prog = (0.24 - s.slashTimer) / 0.24;
-        katanaRef.current.rotation.x = Math.PI * 0.15 + prog * 1.6;
-        katanaRef.current.rotation.z = -1.1 + prog * 2.2;
-      } else {
-        katanaRef.current.rotation.x = Math.PI * 0.42;
-        katanaRef.current.rotation.z = -0.35;
-      }
+    if (s.slashTimer > 0) {
+      const prog = (0.24 - s.slashTimer) / 0.24;
+      katanaBuilt.rotation.x = Math.PI * 0.12 + prog * 1.65;
+      katanaBuilt.rotation.z = -1.1 + prog * 2.2;
+    } else {
+      katanaBuilt.rotation.x = 0.28;
+      katanaBuilt.rotation.z = -0.34;
     }
 
     if (fpRef.current) {
@@ -221,9 +190,7 @@ export const RayanController: React.FC = () => {
       slashRef.current.visible = s.slashTimer > 0;
       slashRef.current.rotation.z = (0.24 - s.slashTimer) * 8;
     }
-    if (parryRef.current) {
-      parryRef.current.visible = s.parryTimer > 0;
-    }
+    if (parryRef.current) parryRef.current.visible = s.parryTimer > 0;
     if (overclockRef.current) {
       overclockRef.current.visible = s.overclockTimer > 0;
       overclockRef.current.rotation.z = s.time * 4;
@@ -239,15 +206,14 @@ export const RayanController: React.FC = () => {
 
       {/* Real-scale 1.80m rigged humanoid GLB */}
       <group ref={bodyRef}>
-        <group ref={modelHostRef}>
-          <primitive object={norm.wrapper} />
-        </group>
+        <primitive object={norm.wrapper} />
 
-        {/* Prominent glowing Cyber-Katana held ready at right side (swings forward on slash!) */}
-        <group position={[0.46, 0.96, 0.34]} rotation={[0.32, 0.14, -0.34]}>
+        {/* Prominent glowing Cyber-Katana held ready at right side */}
+        <group position={[0.46, 0.96, 0.34]} rotation={[0.04, 0.14, 0]}>
           <primitive object={katanaBuilt} />
         </group>
-        {/* Front tactical rim light so Rayan's dark armor & cyan accents pop */}
+
+        {/* Front tactical rim light so Rayan's armor & cyan accents pop */}
         <pointLight position={[0.2, 1.35, 1.4]} color="#bae6fd" intensity={2.6} distance={4.8} />
 
         {/* Cyber-Katana plasma slash crescent arc */}

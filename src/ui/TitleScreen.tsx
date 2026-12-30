@@ -265,7 +265,7 @@ export const TitleScreen: React.FC = () => {
         <div className="font-mono-tech" style={{ fontSize: '0.7rem', color: '#94a3b8', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '18px' }}>
           <span><strong style={{ color: '#22d3ee' }}>[WASD]</strong> Move 3D</span>
           <span><strong style={{ color: '#22d3ee' }}>[SPACE]</strong> Jump / Hawk Glide</span>
-          <span><strong style={{ color: '#f5b942' }}>[TAB / Q / SPC+SHIFT / R1]</strong> Phase-Shift</span>
+          <span><strong style={{ color: '#f5b942' }}>[TAB / Q / R1]</strong> Phase-Shift</span>
           <span><strong style={{ color: '#34d399' }}>[J/K/E/R/G/F]</strong> Combat, Grapple, Clock, Grav &amp; Sync</span>
         </div>
       </div>

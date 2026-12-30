@@ -197,7 +197,7 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
       {isActive && reality === 'FANTASY' && (
         <>
           <color attach="background" args={['#081d1a']} />
-          <fog attach="fog" args={['#081d1a', 22, 95]} />
+          <fog attach="fog" args={['#081d1a', 18, 64]} />
           <ambientLight intensity={0.55} color="#a7f3d0" />
           <hemisphereLight args={['#fde68a', '#064e3b', 1.2]} />
           <directionalLight

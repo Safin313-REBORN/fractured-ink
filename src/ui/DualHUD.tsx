@@ -21,6 +21,7 @@ import { physicsState, resolveSwapUnstuck, respawnAtCheckpoint3D } from '../core
 export const DualHUD: React.FC = () => {
   const reality = usePhaseShiftStore((s) => s.reality);
   const cameraMode = usePhaseShiftStore((s) => s.cameraMode);
+  const pointerLocked = usePhaseShiftStore((s) => s.pointerLocked);
   const cycleCameraMode = usePhaseShiftStore((s) => s.cycleCameraMode);
   const chapter = usePhaseShiftStore((s) => s.chapter);
   const shiftCount = usePhaseShiftStore((s) => s.shiftCount);
@@ -286,7 +287,7 @@ export const DualHUD: React.FC = () => {
                 fontWeight: 700,
               }}
             >
-              CAM: {cameraMode === 'firstperson' ? '1ST-P' : cameraMode === 'side' ? 'SIDE' : '3D'} [B]
+              CAM: {cameraMode === 'firstperson' ? '1ST-P' : '360° TPS'} [B]
             </button>
             <span style={{ color: '#475569' }}>|</span>
             <button onClick={toggleCodex} title="Lore Codex (C)" style={{ background: 'none', border: 'none', color: '#fde68a', cursor: 'pointer', display: 'flex' }}><BookOpen size={13} /></button>
@@ -392,14 +393,16 @@ export const DualHUD: React.FC = () => {
               <button onClick={toggleHelp} className="font-mono-tech" style={{ cursor: 'pointer', background: 'none', border: '1px solid #475569', color: '#cbd5e1', padding: '3px 9px', borderRadius: '4px', fontSize: '0.66rem' }}>Close</button>
             </div>
             <div className="font-mono-tech" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '0.68rem', color: '#cbd5e1' }}>
-              <div><strong style={{ color: '#22d3ee' }}>WASD / Arrows</strong> Move 3D</div>
+              <div><strong style={{ color: '#22d3ee' }}>WASD / Arrows</strong> Camera-Relative 360°</div>
+              <div><strong style={{ color: '#22d3ee' }}>Mouse / Drag</strong> 360° Orbit Camera</div>
+              <div><strong style={{ color: '#22d3ee' }}>Shift</strong> Sprint Run</div>
               <div><strong style={{ color: '#22d3ee' }}>Space</strong> Jump / Double-Jump</div>
-              <div><strong style={{ color: '#f5b942' }}>Tab / Spc+Shft / R1</strong> Phase-Shift</div>
+              <div><strong style={{ color: '#f5b942' }}>Tab / Q / R1</strong> Phase-Shift</div>
               <div><strong style={{ color: '#f5b942' }}>F</strong> Sync Mode (Ch 8 / 44)</div>
               <div><strong style={{ color: '#22d3ee' }}>J / Click</strong> Katana / Spirit Orb</div>
               <div><strong style={{ color: '#34d399' }}>K / R-Click</strong> Parry / Wolf Dash</div>
               <div><strong style={{ color: '#34d399' }}>E</strong> Grapple / Vine / Ink Bloom</div>
-              <div><strong style={{ color: '#22d3ee' }}>R / G</strong> Clock·Shield / Grav Flip</div>
+              <div><strong style={{ color: '#22d3ee' }}>R / G / B</strong> Clock·Shield / Grav / Cam</div>
             </div>
           </div>
         </div>
@@ -435,6 +438,39 @@ export const DualHUD: React.FC = () => {
             <button onClick={handleRespawn} className="font-scifi" style={{ cursor: 'pointer', padding: '11px 22px', borderRadius: '5px', background: 'rgba(8,145,178,0.75)', border: '1px solid #67e8f9', color: '#fff', fontSize: '0.8rem' }}>Respawn Checkpoint</button>
             <button onClick={() => launchChapter(chapter)} className="font-mono-tech" style={{ cursor: 'pointer', padding: '11px 18px', borderRadius: '5px', background: 'rgba(15,23,42,0.85)', border: '1px solid #fbbf24', color: '#fef3c7', fontSize: '0.74rem' }}>Restart Chapter</button>
             <button onClick={() => setScreen('hub', 'campaign')} className="font-mono-tech" style={{ cursor: 'pointer', padding: '11px 18px', borderRadius: '5px', background: 'rgba(15,23,42,0.85)', border: '1px solid #475569', color: '#cbd5e1', fontSize: '0.74rem' }}>Campaign Hub</button>
+          </div>
+        </div>
+      )}
+
+      {/* Subtle 360° Camera Hint Pill */}
+      {!pointerLocked && !paused && !failed && !chapterCleared && !helpOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '14px',
+            left: 0,
+            right: 0,
+            zIndex: 14,
+            display: 'flex',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+          }}
+        >
+          <div
+            className="font-mono-tech"
+            style={{
+              padding: '5px 14px',
+              borderRadius: '999px',
+              background: 'rgba(6,12,22,0.72)',
+              border: '1px solid rgba(34,211,238,0.28)',
+              color: '#cbd5e1',
+              fontSize: '0.58rem',
+              letterSpacing: '0.08em',
+            }}
+          >
+            {cameraMode === 'firstperson'
+              ? <>Click to Lock 1ST-P Look · <strong style={{ color: '#67e8f9' }}>WASD</strong> Move · <strong style={{ color: '#fde68a' }}>B</strong> 360° TPS · <strong style={{ color: '#34d399' }}>TAB</strong> Shift</>
+              : <>Click Canvas to Lock 360° Camera · Drag Mouse to Orbit · <strong style={{ color: '#67e8f9' }}>WASD</strong> Move · <strong style={{ color: '#fde68a' }}>SHIFT</strong> Run · <strong style={{ color: '#34d399' }}>TAB</strong> Shift</>}
           </div>
         </div>
       )}

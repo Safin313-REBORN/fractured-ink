@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { audioEngine } from '../core/AudioEngine';
 import { InputController } from '../core/InputController';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
-import { getBossHud, PlatformBox, physicsState, stepPlayerPhysics } from '../core/PhysicsState';
+import { getBossHud, isPlatformSolid, PlatformBox, physicsState, stepPlayerPhysics } from '../core/PhysicsState';
 import { getPBRTextures } from './ProceduralTextures';
 
 const SHOCKWAVE_VERT = `
@@ -43,8 +43,65 @@ const _vEnd = new THREE.Vector3();
 const _vMid = new THREE.Vector3();
 const _vDir = new THREE.Vector3();
 const _vUp = new THREE.Vector3(0, 1, 0);
+const _pivot = new THREE.Vector3();
+const _desiredCam = new THREE.Vector3();
 const _camTarget = new THREE.Vector3();
 const _camLook = new THREE.Vector3();
+
+/**
+ * Analytical Ray-vs-AABB slab intersection (zero allocations)
+ * Returns hit fraction t in [0, 1] along segment origin -> origin + dir, or 1.0 if clear.
+ */
+function intersectSegmentAABB(
+  ox: number, oy: number, oz: number,
+  dx: number, dy: number, dz: number,
+  minX: number, minY: number, minZ: number,
+  maxX: number, maxY: number, maxZ: number
+): number {
+  let tmin = 0.0;
+  let tmax = 1.0;
+
+  // X slab
+  if (Math.abs(dx) < 1e-6) {
+    if (ox < minX || ox > maxX) return 1.0;
+  } else {
+    const inv = 1.0 / dx;
+    let t1 = (minX - ox) * inv;
+    let t2 = (maxX - ox) * inv;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+    tmin = Math.max(tmin, t1);
+    tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return 1.0;
+  }
+
+  // Y slab
+  if (Math.abs(dy) < 1e-6) {
+    if (oy < minY || oy > maxY) return 1.0;
+  } else {
+    const inv = 1.0 / dy;
+    let t1 = (minY - oy) * inv;
+    let t2 = (maxY - oy) * inv;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+    tmin = Math.max(tmin, t1);
+    tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return 1.0;
+  }
+
+  // Z slab
+  if (Math.abs(dz) < 1e-6) {
+    if (oz < minZ || oz > maxZ) return 1.0;
+  } else {
+    const inv = 1.0 / dz;
+    let t1 = (minZ - oz) * inv;
+    let t2 = (maxZ - oz) * inv;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+    tmin = Math.max(tmin, t1);
+    tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return 1.0;
+  }
+
+  return tmin > 0.01 ? tmin : 1.0;
+}
 
 export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }) => {
   const { camera } = useThree();
@@ -61,6 +118,7 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
   const wasGrounded = useRef(true);
   const prevStepPhase = useRef(0);
   const landRippleTimer = useRef(0);
+  const smoothLookInit = useRef(false);
 
   const scifiMetalTex = useMemo(() => getPBRTextures('scifiMetal'), []);
   const fantasyStoneTex = useMemo(() => getPBRTextures('fantasyStone'), []);
@@ -80,12 +138,8 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
     const dt = Math.min(0.05, rawDt);
     const store = usePhaseShiftStore.getState();
 
-    let lookOffX = 0;
-    let lookOffY = 0;
     if (!store.codexOpen && !store.settingsOpen && !store.helpOpen && !store.paused && !store.chapterCleared && !store.failed) {
       const input = InputController.sample();
-      lookOffX = input.lookOffsetX ?? 0;
-      lookOffY = input.lookOffsetY ?? 0;
       stepPlayerPhysics(dt, input, store.reality, {
         onToast: (msg) => store.showToast(msg),
         onCollectPage: (id, title) => store.collectPage(id, title),
@@ -104,11 +158,11 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
     // Tactile Footstep & Landing Foley + Landing Ripple
     const s = physicsState;
     const hSpd = Math.hypot(s.vel.x, s.vel.z);
-    if (s.grounded && hSpd > 1.2) {
+    if (s.grounded && hSpd > 0.9) {
       const stepPhase = Math.floor(s.walkCycle / Math.PI);
       if (stepPhase !== prevStepPhase.current) {
         prevStepPhase.current = stepPhase;
-        audioEngine.sfxFootstep(store.reality, hSpd > 10.5);
+        audioEngine.sfxFootstep(store.reality, hSpd > 7.2);
       }
     }
     if (!wasGrounded.current && s.grounded) {
@@ -133,7 +187,7 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
       }
     }
 
-    // Dynamic Ground Contact Shadow beneath character for realistic depth
+    // Dynamic Ground Contact Shadow beneath character
     if (shadowDiscRef.current) {
       let floorY = -99;
       for (const p of s.platforms) {
@@ -156,44 +210,106 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
       }
     }
 
-    // 3 Real-Life Camera Modes: Action 3D | 1st-Person Immersive | Tactical Side 3D
-    const shakeScale = store.settings.screenShake ? s.cameraShake * 0.35 : 0;
+    // === FULL 360° THIRD-PERSON ORBIT SPRING-ARM CAMERA (WITH WALL/FLOOR COLLISION!) ===
+    const shakeScale = store.settings.screenShake ? s.cameraShake * 0.32 : 0;
     const shakeX = shakeScale > 0 ? (Math.random() - 0.5) * shakeScale : 0;
     const shakeY = shakeScale > 0 ? (Math.random() - 0.5) * shakeScale : 0;
     const perspCam = camera as THREE.PerspectiveCamera;
     const targetFov =
       store.cameraMode === 'firstperson'
-        ? Math.min(78, 66 + hSpd * 0.7)
-        : Math.min(58, 48 + Math.max(0, hSpd - 6) * 1.15);
+        ? Math.min(80, 68 + hSpd * 0.7)
+        : Math.min(62, 50 + Math.max(0, hSpd - 4.5) * 1.15);
     perspCam.fov += (targetFov - perspCam.fov) * Math.min(1, dt * 7);
     perspCam.updateProjectionMatrix();
 
-    const eyeH = store.reality === 'FANTASY' ? 1.48 : 1.62;
+    const sinY = Math.sin(s.cameraYaw);
+    const cosY = Math.cos(s.cameraYaw);
+    const sinP = Math.sin(s.cameraPitch);
+    const cosP = Math.cos(s.cameraPitch);
+
+    // Camera-forward & camera-right ground basis
+    const fwdX = sinY;
+    const fwdZ = cosY;
+    const rightX = -cosY;
+    const rightZ = sinY;
+
     if (store.cameraMode === 'firstperson') {
-      const bob = s.grounded && hSpd > 0.6 ? Math.sin(s.walkCycle * 2) * 0.085 : Math.sin(s.time * 2.1) * 0.025;
-      const fx = Math.sin(s.facingYaw);
-      const fz = Math.cos(s.facingYaw);
-      _camTarget.set(s.pos.x + fx * 0.25 + shakeX * 0.25, s.pos.y + eyeH + bob + shakeY * 0.25, s.pos.z + fz * 0.25);
-      camera.position.lerp(_camTarget, Math.min(1, dt * 16));
-      _camLook.set(s.pos.x + fx * 12 + lookOffX * 5, s.pos.y + (eyeH - 0.06) - lookOffY * 4, s.pos.z + fz * 12);
-      camera.lookAt(_camLook);
-    } else if (store.cameraMode === 'side') {
-      const lookX = s.boss ? s.pos.x * 0.5 + s.boss.pos[0] * 0.5 : s.pos.x + 2.5;
-      _camTarget.set(lookX + shakeX, Math.max(2.6, s.pos.y + 2.8) + shakeY, s.boss ? 21 : 17.5);
-      camera.position.lerp(_camTarget, Math.min(1, dt * 6.5));
-      _camLook.set(lookX, Math.max(1.0, s.pos.y + 1.4), 0);
+      const eyeH = store.reality === 'FANTASY' ? 1.48 : 1.62;
+      const bob = s.grounded && hSpd > 0.6 ? Math.sin(s.walkCycle * 2) * 0.075 : Math.sin(s.time * 2.1) * 0.02;
+      _camTarget.set(
+        s.pos.x + fwdX * 0.22 + shakeX * 0.2,
+        s.pos.y + eyeH + bob + shakeY * 0.2,
+        s.pos.z + fwdZ * 0.22
+      );
+      camera.position.lerp(_camTarget, 1 - Math.exp(-18 * dt));
+      _camLook.set(
+        s.pos.x + fwdX * cosP * 12,
+        s.pos.y + eyeH - sinP * 12,
+        s.pos.z + fwdZ * cosP * 12
+      );
       camera.lookAt(_camLook);
     } else {
-      const lookX = s.boss ? s.pos.x * 0.55 + s.boss.pos[0] * 0.45 : s.pos.x + 2.2;
-      const camZ = s.boss ? 19.0 : 12.6 + s.pos.z * 0.4;
-      const breathe = Math.sin(s.time * 1.4) * 0.1;
-      _camTarget.set(
-        lookX - 0.8 + lookOffX + (s.boss ? 0 : s.vel.x * 0.14) + shakeX,
-        Math.max(2.9, s.pos.y + 3.6) + breathe + shakeY,
-        camZ
+      // Shoulder pivot smoothly following player
+      const shoulderOffset = 0.42;
+      _pivot.set(
+        s.pos.x + rightX * shoulderOffset,
+        s.pos.y + 1.54,
+        s.pos.z + rightZ * shoulderOffset
       );
-      camera.position.lerp(_camTarget, Math.min(1, dt * 6.0));
-      _camLook.set(lookX + 0.4, Math.max(1.05, s.pos.y + 1.25), s.pos.z * 0.65);
+
+      // Desired spherical orbit arm behind the character along (-forward) + vertical pitch
+      const desiredArm = s.boss ? 7.4 : 5.6;
+      const offX = -fwdX * cosP * desiredArm;
+      const offY = sinP * desiredArm + 0.25;
+      const offZ = -fwdZ * cosP * desiredArm;
+
+      _desiredCam.set(_pivot.x + offX, _pivot.y + offY, _pivot.z + offZ);
+
+      // Raycast pivot -> desiredCam against active solid AABB walls & floors (cushion 0.28m)
+      let hitT = 1.0;
+      const pad = 0.28;
+      for (let i = 0; i < s.platforms.length; i++) {
+        const p = s.platforms[i];
+        if (!isPlatformSolid(p, store.reality)) continue;
+        const hx = p.size[0] * 0.5 + pad;
+        const hy = p.size[1] * 0.5 + pad;
+        const hz = p.size[2] * 0.5 + pad;
+        const t = intersectSegmentAABB(
+          _pivot.x, _pivot.y, _pivot.z,
+          offX, offY, offZ,
+          p.pos[0] - hx, p.pos[1] - hy, p.pos[2] - hz,
+          p.pos[0] + hx, p.pos[1] + hy, p.pos[2] + hz
+        );
+        if (t < hitT) hitT = t;
+      }
+
+      let clampedDist = hitT < 1.0 ? Math.max(1.45, hitT * desiredArm - 0.22) : desiredArm;
+      // Smooth spring-arm damping (fast pull-in on wall hit, silky ease-out when clear)
+      const armRate = clampedDist < s.cameraArmDist ? 20 : 8;
+      s.cameraArmDist += (clampedDist - s.cameraArmDist) * (1 - Math.exp(-armRate * dt));
+
+      const armRatio = s.cameraArmDist / desiredArm;
+      const finalY = Math.max(-5.2, _pivot.y + offY * armRatio);
+      _camTarget.set(
+        _pivot.x + offX * armRatio + shakeX,
+        finalY + shakeY,
+        _pivot.z + offZ * armRatio
+      );
+
+      if (!smoothLookInit.current) {
+        camera.position.copy(_camTarget);
+        smoothLookInit.current = true;
+      } else {
+        camera.position.lerp(_camTarget, 1 - Math.exp(-13 * dt));
+      }
+
+      // Aim look target cleanly past the character's shoulder along the camera forward axis
+      const lookTargetY = _pivot.y - sinP * 1.4;
+      _camLook.set(
+        _pivot.x + fwdX * 4.5,
+        Math.max(-2.0, lookTargetY),
+        _pivot.z + fwdZ * 4.5
+      );
       camera.lookAt(_camLook);
     }
 
