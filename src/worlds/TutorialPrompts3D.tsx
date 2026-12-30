@@ -102,9 +102,11 @@ export const TutorialPrompts3D: React.FC = () => {
 
   return (
     <group>
-      {config.prompts.map((p) => (
-        <PromptPlaque key={`${p.id}-${completed[p.stepId] ? '1' : '0'}`} prompt={p} done={Boolean(completed[p.stepId])} />
-      ))}
+      {config.prompts
+        .filter((p) => !completed[p.stepId])
+        .map((p) => (
+          <PromptPlaque key={p.id} prompt={p} done={false} />
+        ))}
     </group>
   );
 };

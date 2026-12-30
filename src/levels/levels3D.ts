@@ -44,7 +44,7 @@ export const LEVELS_3D: Record<PlayableChapterId, LevelSetup3D> = {
       { id: 'c3-goal', pos: [44.2, 5.8, 0], size: [2.2, 3.8, 2.8], layer: 'shared', kind: 'goal' },
     ],
     enemies: [
-      { id: 'c3-d1', kind: 'drone', layer: 'scifi-only', pos: [10.4, 3.5, 0], patrolAmp: 2.0, speed: 1.8, hp: 3, maxHp: 3 },
+      { id: 'c3-d1', kind: 'drone', layer: 'scifi-only', pos: [14.8, 3.6, 0], patrolAmp: 2.0, speed: 1.8, hp: 3, maxHp: 3 },
       { id: 'c3-d2', kind: 'drone', layer: 'scifi-only', pos: [35.2, 6.2, 0], patrolAmp: 2.2, speed: 2.0, hp: 3, maxHp: 3 },
     ],
     collectibles: [
@@ -71,7 +71,7 @@ export const LEVELS_3D: Record<PlayableChapterId, LevelSetup3D> = {
       { id: 'c4-start', pos: [2.5, 0, 0], size: [10.0, 1.2, 6.8], layer: 'shared', kind: 'solid' },
       // Safe tutorial respawn ledge right before the updraft / mid-air Phase-Shift gap!
       { id: 'c4-midair-cp', pos: [8.0, 0.2, 0], size: [5.2, 1.2, 6.2], layer: 'shared', kind: 'solid' },
-      { id: 'c4-br1', pos: [5.2, 1.15, 0], size: [2.2, 1.1, 6.0], layer: 'fantasy-only', kind: 'bramble' },
+      { id: 'c4-br1', pos: [5.5, 1.38, 0], size: [2.0, 1.0, 5.4], layer: 'fantasy-only', kind: 'bramble' },
       { id: 'c4-up1', pos: [10.8, 3.2, 0], size: [3.2, 7.6, 4.4], layer: 'fantasy-only', kind: 'updraft' },
       { id: 'c4-f1', pos: [15.4, 2.2, 0], size: [5.0, 0.85, 4.2], layer: 'fantasy-only', kind: 'solid' },
       { id: 'c4-up2', pos: [20.4, 3.6, 0], size: [3.0, 7.6, 4.4], layer: 'fantasy-only', kind: 'updraft' },
@@ -199,7 +199,7 @@ export const LEVELS_3D: Record<PlayableChapterId, LevelSetup3D> = {
       kind: 'firewall-sentinel',
       name: 'THE FIREWALL SENTINEL',
       subtitle: 'Act 1 Dual-Core Enforcer',
-      pos: [0, 5.1, 0],
+      pos: [0, 2.75, 0],
       scifiHp: 14,
       scifiMaxHp: 14,
       fantasyHp: 14,
@@ -242,7 +242,7 @@ export const LEVELS_3D: Record<PlayableChapterId, LevelSetup3D> = {
       kind: 'twin-warden',
       name: 'THE TWIN WARDEN ECHO',
       subtitle: 'Act 6 Mirror Construct',
-      pos: [13.5, 4.0, 0],
+      pos: [13.5, 2.75, 0],
       scifiHp: 18,
       scifiMaxHp: 18,
       fantasyHp: 18,

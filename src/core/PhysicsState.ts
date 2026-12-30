@@ -109,8 +109,8 @@ export interface InputSnapshot {
   gravityPressed: boolean;
 }
 
-export const PLAYER_RADIUS = 0.44;
-export const PLAYER_HEIGHT = 1.75;
+export const PLAYER_RADIUS = 0.42;
+export const PLAYER_HEIGHT = 1.80;
 
 /**
  * Mutable 60Hz PhysicsState singleton.
@@ -800,7 +800,8 @@ function updateEnemies(wdt: number, reality: Reality, cb: PhysicsCallbacks): voi
 
     e.pos[0] = e.basePos[0] + Math.sin(s.time * e.speed) * e.patrolAmp;
     const dist = Math.hypot(e.pos[0] - s.pos.x, e.pos[2] - s.pos.z);
-    if (dist < 16) {
+    // Give players reading the opening tutorial a safe window at spawn
+    if (dist < 16 && s.elapsedSec > 4.5 && s.pos.x > 1.2) {
       e.fireTimer -= wdt;
       if (e.fireTimer <= 0) {
         e.fireTimer = e.kind === 'drone' ? 2.4 : 2.8;
@@ -859,7 +860,8 @@ function updateBoss(wdt: number, reality: Reality, cb: PhysicsCallbacks): void {
   }
 
   b.pos[0] = b.basePos[0] + Math.sin(s.time * (0.65 + b.phase * 0.25)) * 4.2;
-  b.pos[1] = b.basePos[1] + Math.cos(s.time * 1.6) * 0.75;
+  // Grounded heavy stomp breathing sway instead of floating high above the arena floor
+  b.pos[1] = b.basePos[1] + Math.abs(Math.sin(s.time * 2.2)) * 0.08;
 
   b.attackTimer -= wdt;
   if (b.telegraph > 0) {

@@ -14,7 +14,16 @@ export default defineConfig({
       output: {
         manualChunks: {
           'three-vendor': ['three'],
-          'react-r3f': ['react', 'react-dom', '@react-three/fiber', 'zustand', 'lucide-react'],
+          'postprocessing-vendor': ['@react-three/postprocessing', 'postprocessing'],
+          'react-r3f': [
+            'react',
+            'react-dom',
+            '@react-three/fiber',
+            '@react-three/drei',
+            'three-stdlib',
+            'zustand',
+            'lucide-react',
+          ],
         },
       },
     },

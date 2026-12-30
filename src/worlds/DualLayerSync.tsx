@@ -148,7 +148,7 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
         const h = Math.max(0, s.pos.y - floorY);
         const sc = Math.max(0.42, 1.0 - h * 0.08);
         shadowDiscRef.current.visible = true;
-        shadowDiscRef.current.position.set(s.pos.x, floorY + 0.075, s.pos.z);
+        shadowDiscRef.current.position.set(s.pos.x, floorY + 0.06, s.pos.z);
         shadowDiscRef.current.scale.set(sc, sc, sc);
         (shadowDiscRef.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0.22, 0.78 - h * 0.08);
       } else {
@@ -168,13 +168,14 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
     perspCam.fov += (targetFov - perspCam.fov) * Math.min(1, dt * 7);
     perspCam.updateProjectionMatrix();
 
+    const eyeH = store.reality === 'FANTASY' ? 1.48 : 1.62;
     if (store.cameraMode === 'firstperson') {
       const bob = s.grounded && hSpd > 0.6 ? Math.sin(s.walkCycle * 2) * 0.085 : Math.sin(s.time * 2.1) * 0.025;
       const fx = Math.sin(s.facingYaw);
       const fz = Math.cos(s.facingYaw);
-      _camTarget.set(s.pos.x + fx * 0.25 + shakeX * 0.25, s.pos.y + 1.48 + bob + shakeY * 0.25, s.pos.z + fz * 0.25);
+      _camTarget.set(s.pos.x + fx * 0.25 + shakeX * 0.25, s.pos.y + eyeH + bob + shakeY * 0.25, s.pos.z + fz * 0.25);
       camera.position.lerp(_camTarget, Math.min(1, dt * 16));
-      _camLook.set(s.pos.x + fx * 12 + lookOffX * 5, s.pos.y + 1.42 - lookOffY * 4, s.pos.z + fz * 12);
+      _camLook.set(s.pos.x + fx * 12 + lookOffX * 5, s.pos.y + (eyeH - 0.06) - lookOffY * 4, s.pos.z + fz * 12);
       camera.lookAt(_camLook);
     } else if (store.cameraMode === 'side') {
       const lookX = s.boss ? s.pos.x * 0.5 + s.boss.pos[0] * 0.5 : s.pos.x + 2.5;
@@ -183,17 +184,16 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
       _camLook.set(lookX, Math.max(1.0, s.pos.y + 1.4), 0);
       camera.lookAt(_camLook);
     } else {
-      // Cinematic 3D Action Follow Cam (angled slightly for rich depth!)
       const lookX = s.boss ? s.pos.x * 0.55 + s.boss.pos[0] * 0.45 : s.pos.x + 2.2;
-      const camZ = s.boss ? 19.0 : 13.8 + s.pos.z * 0.4;
+      const camZ = s.boss ? 19.0 : 12.6 + s.pos.z * 0.4;
       const breathe = Math.sin(s.time * 1.4) * 0.1;
       _camTarget.set(
         lookX - 0.8 + lookOffX + (s.boss ? 0 : s.vel.x * 0.14) + shakeX,
-        Math.max(3.1, s.pos.y + 4.0) + breathe + shakeY,
+        Math.max(2.9, s.pos.y + 3.6) + breathe + shakeY,
         camZ
       );
       camera.position.lerp(_camTarget, Math.min(1, dt * 6.0));
-      _camLook.set(lookX + 0.4, Math.max(1.1, s.pos.y + 1.35), s.pos.z * 0.65);
+      _camLook.set(lookX + 0.4, Math.max(1.05, s.pos.y + 1.25), s.pos.z * 0.65);
       camera.lookAt(_camLook);
     }
 
@@ -286,29 +286,42 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
 
   return (
     <group>
-      {/* Shared Solid Platforms, Bounce Pads, and Lava Conduits */}
+      {/* Shared Real-Scale Platforms with Full Multi-Map PBR */}
       {sharedPlatforms.map((p) => (
         <group key={p.id} position={p.pos}>
           {p.kind === 'bounce' ? (
             <mesh receiveShadow castShadow>
-              <cylinderGeometry args={[p.size[0] * 0.5, p.size[0] * 0.55, p.size[1], 16]} />
+              <cylinderGeometry args={[p.size[0] * 0.5, p.size[0] * 0.55, p.size[1], 24]} />
               <meshStandardMaterial
                 color={reality === 'SCIFI' ? '#0891b2' : '#059669'}
                 emissive={reality === 'SCIFI' ? '#22d3ee' : '#f5b942'}
-                emissiveIntensity={1.6}
+                emissiveIntensity={2.0}
+                toneMapped={false}
               />
             </mesh>
           ) : p.kind === 'lava' ? (
             <mesh>
               <boxGeometry args={p.size} />
-              <meshStandardMaterial map={moltenTex.map} emissive="#f97316" emissiveMap={moltenTex.map} emissiveIntensity={1.55} />
+              <meshStandardMaterial
+                map={moltenTex.map}
+                normalMap={moltenTex.normalMap}
+                roughnessMap={moltenTex.roughnessMap}
+                emissive="#f97316"
+                emissiveMap={moltenTex.map}
+                emissiveIntensity={1.65}
+              />
             </mesh>
           ) : isTrain && reality === 'FANTASY' ? (
-            // Folded Cream Origami Paper Train Car with paper grain PBR texture!
             <>
               <mesh receiveShadow castShadow>
                 <boxGeometry args={p.size} />
-                <meshStandardMaterial map={origamiTex.map} bumpMap={origamiTex.bumpMap} bumpScale={0.04} roughness={0.86} />
+                <meshStandardMaterial
+                  map={origamiTex.map}
+                  normalMap={origamiTex.normalMap}
+                  roughnessMap={origamiTex.roughnessMap}
+                  roughness={0.9}
+                  metalness={0.08}
+                />
               </mesh>
               <mesh position={[0, p.size[1] * 0.5 + 0.03, 0]}>
                 <boxGeometry args={[p.size[0], 0.08, p.size[2]]} />
@@ -316,7 +329,7 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
               </mesh>
               <mesh position={[0, 0, p.size[2] * 0.51]}>
                 <boxGeometry args={[p.size[0] * 0.9, 0.14, 0.04]} />
-                <meshStandardMaterial color="#f5b942" emissive="#d97706" emissiveIntensity={0.8} />
+                <meshStandardMaterial color="#f5b942" emissive="#d97706" emissiveIntensity={1.2} toneMapped={false} />
               </mesh>
             </>
           ) : (
@@ -325,18 +338,37 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
                 <boxGeometry args={p.size} />
                 <meshStandardMaterial
                   map={reality === 'FANTASY' ? fantasyStoneTex.map : scifiMetalTex.map}
-                  bumpMap={reality === 'FANTASY' ? fantasyStoneTex.bumpMap : scifiMetalTex.bumpMap}
-                  bumpScale={reality === 'FANTASY' ? 0.09 : 0.05}
-                  roughness={reality === 'SCIFI' ? 0.3 : 0.86}
-                  metalness={reality === 'SCIFI' ? 0.65 : 0.1}
+                  normalMap={reality === 'FANTASY' ? fantasyStoneTex.normalMap : scifiMetalTex.normalMap}
+                  roughnessMap={reality === 'FANTASY' ? fantasyStoneTex.roughnessMap : scifiMetalTex.roughnessMap}
+                  metalnessMap={reality === 'FANTASY' ? fantasyStoneTex.metalnessMap : scifiMetalTex.metalnessMap}
+                  roughness={0.9}
+                  metalness={reality === 'SCIFI' ? 0.88 : 0.14}
                 />
               </mesh>
-              <mesh position={[0, p.size[1] * 0.5 + 0.02, 0]}>
-                <boxGeometry args={[p.size[0], 0.07, p.size[2]]} />
+              {/* Under-deck structural flange */}
+              <mesh position={[0, -p.size[1] * 0.5 - 0.12, 0]}>
+                <boxGeometry args={[p.size[0] * 0.95, 0.2, p.size[2] * 0.78]} />
                 <meshStandardMaterial
-                  color={reality === 'SYNC' ? '#f5b942' : reality === 'SCIFI' ? '#0e7490' : '#15805b'}
+                  color={reality === 'FANTASY' ? '#162821' : '#0f1c2e'}
+                  metalness={reality === 'SCIFI' ? 0.85 : 0.1}
+                  roughness={reality === 'SCIFI' ? 0.35 : 0.9}
+                />
+              </mesh>
+              {/* Sleek edge trim rails (leaves multi-map PBR steel/stone deck fully visible underfoot!) */}
+              <mesh position={[0, p.size[1] * 0.5 + 0.02, p.size[2] * 0.48]}>
+                <boxGeometry args={[p.size[0], 0.045, 0.14]} />
+                <meshStandardMaterial
+                  color={reality === 'SYNC' ? '#f5b942' : reality === 'SCIFI' ? '#22d3ee' : '#15805b'}
                   emissive={reality === 'SYNC' ? '#22d3ee' : reality === 'SCIFI' ? '#0891b2' : '#059669'}
-                  emissiveIntensity={reality === 'SYNC' ? 0.85 : 0.48}
+                  emissiveIntensity={reality === 'SYNC' ? 1.1 : 0.72}
+                />
+              </mesh>
+              <mesh position={[0, p.size[1] * 0.5 + 0.02, -p.size[2] * 0.48]}>
+                <boxGeometry args={[p.size[0], 0.045, 0.14]} />
+                <meshStandardMaterial
+                  color={reality === 'SYNC' ? '#f5b942' : reality === 'SCIFI' ? '#22d3ee' : '#15805b'}
+                  emissive={reality === 'SYNC' ? '#22d3ee' : reality === 'SCIFI' ? '#0891b2' : '#059669'}
+                  emissiveIntensity={reality === 'SYNC' ? 1.1 : 0.72}
                 />
               </mesh>
             </>
@@ -353,7 +385,7 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
               <meshStandardMaterial
                 color={reality === 'FANTASY' ? '#f59e0b' : '#0e7490'}
                 emissive={reality === 'FANTASY' ? '#f5b942' : '#22d3ee'}
-                emissiveIntensity={0.5}
+                emissiveIntensity={0.6}
               />
             </mesh>
           ))}
@@ -365,19 +397,19 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
         <group position={goalBox.pos}>
           <group ref={portalRef}>
             <mesh>
-              <torusGeometry args={[1.65, 0.16, 12, 32, Math.PI]} />
-              <meshStandardMaterial color="#22d3ee" emissive="#22d3ee" emissiveIntensity={2.8} />
+              <torusGeometry args={[1.65, 0.15, 12, 36, Math.PI]} />
+              <meshStandardMaterial color="#22d3ee" emissive="#22d3ee" emissiveIntensity={3.0} toneMapped={false} />
             </mesh>
             <mesh rotation={[0, 0, Math.PI]}>
-              <torusGeometry args={[1.65, 0.16, 12, 32, Math.PI]} />
-              <meshStandardMaterial color="#f5b942" emissive="#f5b942" emissiveIntensity={2.8} />
+              <torusGeometry args={[1.65, 0.15, 12, 36, Math.PI]} />
+              <meshStandardMaterial color="#f5b942" emissive="#f5b942" emissiveIntensity={3.0} toneMapped={false} />
             </mesh>
           </group>
           <mesh>
-            <circleGeometry args={[1.45, 24]} />
+            <circleGeometry args={[1.45, 28]} />
             <meshBasicMaterial color="#34d399" transparent opacity={0.35} side={THREE.DoubleSide} />
           </mesh>
-          <pointLight color="#fde68a" intensity={5} distance={10} />
+          <pointLight color="#fde68a" intensity={5.5} distance={10} />
         </group>
       )}
 
@@ -385,7 +417,7 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
 
       {/* Ground Contact Shadow Disc */}
       <mesh ref={shadowDiscRef} visible={false} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5}>
-        <circleGeometry args={[0.88, 24]} />
+        <circleGeometry args={[0.72, 24]} />
         <meshBasicMaterial color="#010306" transparent opacity={0.78} depthWrite={false} />
       </mesh>
 
@@ -402,11 +434,12 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
 
       {/* Grapple / Vine Tether */}
       <mesh ref={grappleLineRef} visible={false}>
-        <cylinderGeometry args={[0.06, 0.06, 1, 8]} />
+        <cylinderGeometry args={[0.05, 0.05, 1, 8]} />
         <meshStandardMaterial
           color={reality === 'FANTASY' ? '#34d399' : '#22d3ee'}
           emissive={reality === 'FANTASY' ? '#f5b942' : '#22d3ee'}
-          emissiveIntensity={2.4}
+          emissiveIntensity={2.8}
+          toneMapped={false}
         />
       </mesh>
 
@@ -465,9 +498,10 @@ const CollectiblesLayer: React.FC = () => {
               <meshStandardMaterial
                 color={c.layer === 'scifi-only' ? '#67e8f9' : '#fef3c7'}
                 emissive={c.layer === 'scifi-only' ? '#22d3ee' : '#f5b942'}
-                emissiveIntensity={active ? 2.0 : 0.4}
+                emissiveIntensity={active ? 2.4 : 0.4}
                 transparent
                 opacity={active ? 1 : 0.3}
+                toneMapped={false}
               />
             </mesh>
           </group>

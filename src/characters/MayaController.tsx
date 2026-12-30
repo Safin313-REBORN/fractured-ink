@@ -1,24 +1,198 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { useAnimations, useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import {
+  applyMayaFantasyPBR,
+  applySpiritFormPBR,
+  cloneAndNormalizeGLB,
+  DRACO_PATH,
+  MODEL_PATHS,
+} from '../core/ModelUtils';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { physicsState } from '../core/PhysicsState';
 
 /**
- * Maya // The Memory-AI (FANTASY Persona) — Exact match to Section 2:
- * Moss-green woven tunic, warm amber-ochre sash, leather bodice, dark braids with leaves & golden trinket,
- * carved twisting wooden Spirit Staff with emerald-gold crystal core, plus Wolf Dash & Hawk Glide morphs!
+ * Builds Maya's sculpted twisting ancient wooden Spirit Staff (~1.68m real-world height)
+ * topped with a glowing emerald crystal core & orbiting amber-gold rune ring.
+ */
+function buildSpiritStaff(scaleCompensate = 1): { group: THREE.Group; orb: THREE.Mesh; ring: THREE.Mesh } {
+  const group = new THREE.Group();
+  group.scale.setScalar(scaleCompensate);
+
+  // Naturally curving wooden shaft via TubeGeometry
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.78, 0),
+    new THREE.Vector3(-0.025, -0.25, 0.015),
+    new THREE.Vector3(0.03, 0.25, -0.015),
+    new THREE.Vector3(-0.02, 0.62, 0.02),
+    new THREE.Vector3(0.01, 0.78, 0),
+  ]);
+  const shaftGeo = new THREE.TubeGeometry(curve, 24, 0.024, 8, false);
+  const woodMat = new THREE.MeshStandardMaterial({
+    color: '#5c3a21',
+    roughness: 0.88,
+    metalness: 0.06,
+  });
+  const shaft = new THREE.Mesh(shaftGeo, woodMat);
+  shaft.castShadow = true;
+  group.add(shaft);
+
+  // Twisting organic golden vine cradle wrapped around crystal crown
+  const vineCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.04, 0.66, -0.04),
+    new THREE.Vector3(0.09, 0.78, 0.04),
+    new THREE.Vector3(0.0, 0.94, -0.06),
+    new THREE.Vector3(-0.1, 0.84, 0.05),
+    new THREE.Vector3(0.0, 0.74, 0.0),
+  ]);
+  const vineGeo = new THREE.TubeGeometry(vineCurve, 24, 0.012, 6, false);
+  const vineMat = new THREE.MeshStandardMaterial({
+    color: '#84cc16',
+    emissive: '#10b981',
+    emissiveIntensity: 0.65,
+    roughness: 0.6,
+  });
+  group.add(new THREE.Mesh(vineGeo, vineMat));
+
+  // Glowing emerald crystal core
+  const orb = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.115, 0),
+    new THREE.MeshStandardMaterial({
+      color: '#6ee7b7',
+      emissive: '#10b981',
+      emissiveIntensity: 2.8,
+      toneMapped: false,
+    })
+  );
+  orb.position.set(0, 0.90, 0);
+  group.add(orb);
+
+  // Golden floating rune ring
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.17, 0.018, 8, 22),
+    new THREE.MeshStandardMaterial({
+      color: '#fde68a',
+      emissive: '#f5b942',
+      emissiveIntensity: 2.4,
+      toneMapped: false,
+    })
+  );
+  ring.position.set(0, 0.90, 0);
+  ring.rotation.set(0.6, 0.4, 0);
+  group.add(ring);
+
+  return { group, orb, ring };
+}
+
+/**
+ * Maya // The Memory-AI (FANTASY Persona)
+ * Real-scale 1.62m rigged humanoid GLB with moss-green & amber-ochre PBR styling,
+ * skeletal idle/walk/run crossfading, bone-attached Spirit Staff, plus real GLB
+ * Ethereal Wolf (wolf.glb) and Ethereal Hawk (hawk.glb) transformations!
  */
 export const MayaController: React.FC = () => {
   const reality = usePhaseShiftStore((s) => s.reality);
   const cameraMode = usePhaseShiftStore((s) => s.cameraMode);
+
   const rootRef = useRef<THREE.Group>(null);
-  const fpRef = useRef<THREE.Group>(null);
   const humanRef = useRef<THREE.Group>(null);
+  const mayaHostRef = useRef<THREE.Group>(null);
   const wolfRef = useRef<THREE.Group>(null);
-  const wingsRef = useRef<THREE.Group>(null);
+  const wolfHostRef = useRef<THREE.Group>(null);
+  const hawkRef = useRef<THREE.Group>(null);
+  const hawkHostRef = useRef<THREE.Group>(null);
+  const fpRef = useRef<THREE.Group>(null);
   const shieldRef = useRef<THREE.Mesh>(null);
-  const staffOrbRef = useRef<THREE.Mesh>(null);
+  const staffOrbRef = useRef<THREE.Mesh | null>(null);
+  const staffRingRef = useRef<THREE.Mesh | null>(null);
+  const currentClipRef = useRef<string>('');
+
+  const mayaGltf = useGLTF(MODEL_PATHS.maya, DRACO_PATH);
+  const wolfGltf = useGLTF(MODEL_PATHS.wolf, DRACO_PATH);
+  const hawkGltf = useGLTF(MODEL_PATHS.hawk, DRACO_PATH);
+
+  const mayaNorm = useMemo(() => {
+    const res = cloneAndNormalizeGLB(mayaGltf.scene, 1.62, 0);
+    applyMayaFantasyPBR(res.root);
+    return res;
+  }, [mayaGltf.scene]);
+
+  const wolfNorm = useMemo(() => {
+    const res = cloneAndNormalizeGLB(wolfGltf.scene, 0.96, 0);
+    applySpiritFormPBR(res.root, '#a7f3d0', '#10b981', 0.88);
+    return res;
+  }, [wolfGltf.scene]);
+
+  const hawkNorm = useMemo(() => {
+    // Use hawkGltf.scene directly so unnamed-node UUID animation tracks stay 100% bound (0 console warnings!)
+    const cloned = hawkGltf.scene;
+    cloned.rotation.set(0, Math.PI, 0);
+    cloned.position.set(0, 0, 0);
+    cloned.scale.set(1, 1, 1);
+    cloned.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+    });
+    cloned.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(cloned);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const maxDim = Math.max(0.001, size.x, size.y, size.z);
+    const scale = 1.75 / maxDim;
+    cloned.scale.setScalar(scale);
+    cloned.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+    applySpiritFormPBR(cloned, '#fef3c7', '#34d399', 0.88);
+    const wrapper = new THREE.Group();
+    wrapper.add(cloned);
+    return { wrapper, root: cloned, scale, size };
+  }, [hawkGltf.scene]);
+
+  const worldStaff = useMemo(() => buildSpiritStaff(1.06), []);
+  const fpStaff = useMemo(() => buildSpiritStaff(0.76), []);
+
+  const { actions: mayaActions, names: mayaNames } = useAnimations(mayaGltf.animations, mayaHostRef);
+  const { actions: wolfActions, names: wolfNames } = useAnimations(wolfGltf.animations, wolfHostRef);
+  const { actions: hawkActions, names: hawkNames } = useAnimations(hawkGltf.animations, hawkHostRef);
+
+  // Keep refs synced to prominently visible world-scale Spirit Staff beside Maya
+  useEffect(() => {
+    staffOrbRef.current = worldStaff.orb;
+    staffRingRef.current = worldStaff.ring;
+    return () => {
+      staffOrbRef.current = null;
+      staffRingRef.current = null;
+    };
+  }, [worldStaff]);
+
+  // Start base clips for Maya, Wolf & Hawk
+  useEffect(() => {
+    const idleName = mayaNames.find((n) => /idle/i.test(n)) || mayaNames[0];
+    if (idleName && mayaActions[idleName]) {
+      mayaActions[idleName]!.reset().fadeIn(0.15).play();
+      currentClipRef.current = idleName;
+    }
+    const wolfRun = wolfNames.find((n) => /run/i.test(n)) || wolfNames[0];
+    if (wolfRun && wolfActions[wolfRun]) {
+      wolfActions[wolfRun]!.reset().play();
+      wolfActions[wolfRun]!.timeScale = 1.45;
+    }
+    const hawkFly = hawkNames[0];
+    if (hawkFly && hawkActions[hawkFly]) {
+      hawkActions[hawkFly]!.reset().play();
+      hawkActions[hawkFly]!.timeScale = 1.8;
+    }
+    return () => {
+      Object.values(mayaActions).forEach((a) => a?.stop());
+      Object.values(wolfActions).forEach((a) => a?.stop());
+      Object.values(hawkActions).forEach((a) => a?.stop());
+    };
+  }, [mayaActions, mayaNames, wolfActions, wolfNames, hawkActions, hawkNames]);
 
   useFrame(() => {
     const s = physicsState;
@@ -32,160 +206,118 @@ export const MayaController: React.FC = () => {
 
     const isWolf = s.wolfTimer > 0;
     const isFP = cameraMode === 'firstperson';
-    if (humanRef.current) {
-      humanRef.current.visible = !isWolf && !isFP;
-      humanRef.current.position.y = s.grounded ? Math.abs(Math.sin(s.walkCycle)) * 0.08 : Math.sin(s.time * 2.8) * 0.025;
+    if (humanRef.current) humanRef.current.visible = !isWolf && !isFP;
+    if (wolfRef.current) wolfRef.current.visible = isWolf;
+    if (hawkRef.current) {
+      hawkRef.current.visible = s.hawkActive && !isWolf;
+      hawkRef.current.position.y = 1.65 + Math.sin(s.time * 8) * 0.08;
     }
+
+    // Drive Maya's skeletal animation state machine
+    if (!isWolf) {
+      const hSpd = Math.hypot(s.vel.x, s.vel.z);
+      let desired = 'idle';
+      if (!s.grounded) {
+        desired = 'run';
+      } else if (hSpd > 6.5) {
+        desired = 'run';
+      } else if (hSpd > 0.65) {
+        desired = 'walk';
+      }
+      const targetName =
+        mayaNames.find((n) => n.toLowerCase() === desired) ||
+        mayaNames.find((n) => n.toLowerCase().includes(desired)) ||
+        mayaNames[0];
+
+      if (targetName && mayaActions[targetName]) {
+        if (currentClipRef.current !== targetName) {
+          const prev = mayaActions[currentClipRef.current];
+          const next = mayaActions[targetName]!;
+          if (prev) prev.fadeOut(0.16);
+          next.reset().fadeIn(0.16).play();
+          currentClipRef.current = targetName;
+        }
+        const act = mayaActions[targetName]!;
+        if (!s.grounded) {
+          act.timeScale = 0.25;
+        } else if (desired === 'run') {
+          act.timeScale = THREE.MathUtils.clamp(hSpd / 8.0, 0.85, 1.5);
+        } else if (desired === 'walk') {
+          act.timeScale = THREE.MathUtils.clamp(hSpd / 4.0, 0.75, 1.3);
+        } else {
+          act.timeScale = 1.0;
+        }
+      }
+    }
+
     if (fpRef.current) {
       fpRef.current.visible = isFP && !isWolf;
-      const castThrust = s.slashTimer > 0 ? 0.45 : 0;
-      fpRef.current.position.set(-0.58, 0.88 + Math.sin(s.time * 2.4) * 0.02, 1.02 + castThrust);
+      const castThrust = s.slashTimer > 0 ? 0.42 : 0;
+      fpRef.current.position.set(-0.56, 1.02 + Math.sin(s.time * 2.4) * 0.02, 0.96 + castThrust);
       fpRef.current.rotation.set(0.28 + castThrust * 0.45, 0.24, -0.18);
-    }
-    if (wolfRef.current) {
-      wolfRef.current.visible = isWolf;
-    }
-    if (wingsRef.current) {
-      wingsRef.current.visible = s.hawkActive && !isWolf;
-      const flap = Math.sin(s.time * 16) * 0.35;
-      wingsRef.current.rotation.x = flap * 0.25;
-      if (wingsRef.current.children[0]) wingsRef.current.children[0].rotation.z = 0.2 + flap;
-      if (wingsRef.current.children[1]) wingsRef.current.children[1].rotation.z = -0.2 - flap;
     }
     if (shieldRef.current) {
       shieldRef.current.visible = s.shieldActive;
     }
     if (staffOrbRef.current) {
-      const p = 1 + Math.sin(s.time * 7) * 0.16;
+      const p = 1 + Math.sin(s.time * 7) * 0.14;
       staffOrbRef.current.scale.set(p, p, p);
+    }
+    if (staffRingRef.current) {
+      staffRingRef.current.rotation.y = s.time * 2.8;
+      staffRingRef.current.rotation.x = Math.sin(s.time * 1.9) * 0.5;
     }
   });
 
   return (
     <group ref={rootRef}>
-      {/* First-Person 3D Spirit Staff Viewmodel */}
-      <group ref={fpRef} visible={false} scale={[0.68, 0.68, 0.68]}>
-        <mesh position={[0.04, -0.1, -0.16]} rotation={[0.45, 0, 0]}>
-          <boxGeometry args={[0.13, 0.13, 0.42]} />
-          <meshStandardMaterial color="#6b4226" roughness={0.85} />
-        </mesh>
-        <mesh position={[0, 0.25, 0.15]} rotation={[-0.25, 0, 0]}>
-          <cylinderGeometry args={[0.038, 0.048, 1.5, 8]} />
-          <meshStandardMaterial color="#5c3a21" roughness={0.88} />
-        </mesh>
-        <mesh position={[0, 0.96, 0.34]}>
-          <octahedronGeometry args={[0.18, 0]} />
-          <meshStandardMaterial color="#34d399" emissive="#10b981" emissiveIntensity={2.8} />
-        </mesh>
-        <mesh position={[0, 0.96, 0.34]} rotation={[0.6, 0.4, 0]}>
-          <torusGeometry args={[0.24, 0.03, 8, 18]} />
-          <meshStandardMaterial color="#fde68a" emissive="#f5b942" emissiveIntensity={2.4} />
-        </mesh>
+      {/* First-Person Sculpted Spirit Staff Viewmodel */}
+      <group ref={fpRef} visible={false}>
+        <primitive object={fpStaff.group} />
       </group>
 
-      {/* Standard Maya Avatar */}
+      {/* Real-scale 1.62m rigged humanoid GLB + iconic golden circlet, flowing scarf & Spirit Staff */}
       <group ref={humanRef}>
-        {/* Legs & laced leather boots */}
-        <mesh position={[-0.16, 0.36, 0]} castShadow>
-          <boxGeometry args={[0.16, 0.56, 0.16]} />
-          <meshStandardMaterial color="#cbd5c0" roughness={0.9} />
-        </mesh>
-        <mesh position={[0.16, 0.36, 0]} castShadow>
-          <boxGeometry args={[0.16, 0.56, 0.16]} />
-          <meshStandardMaterial color="#cbd5c0" roughness={0.9} />
-        </mesh>
-        <mesh position={[-0.16, 0.08, 0.02]}>
-          <boxGeometry args={[0.18, 0.18, 0.24]} />
-          <meshStandardMaterial color="#5c3a21" roughness={0.85} />
-        </mesh>
-        <mesh position={[0.16, 0.08, 0.02]}>
-          <boxGeometry args={[0.18, 0.18, 0.24]} />
-          <meshStandardMaterial color="#5c3a21" roughness={0.85} />
-        </mesh>
+        <group ref={mayaHostRef}>
+          <primitive object={mayaNorm.wrapper} />
+        </group>
 
-        {/* Moss-green woven tunic */}
-        <mesh position={[0, 0.88, 0]} castShadow>
-          <coneGeometry args={[0.42, 0.86, 8]} />
-          <meshStandardMaterial color="#1f5c45" roughness={0.82} />
+        {/* Golden hair circlet & emerald braid accent */}
+        <mesh position={[0, 1.56, 0.0]} rotation={[Math.PI * 0.48, 0, 0]}>
+          <torusGeometry args={[0.135, 0.016, 8, 22]} />
+          <meshStandardMaterial color="#fde68a" emissive="#fbbf24" emissiveIntensity={2.2} toneMapped={false} />
         </mesh>
-        {/* Stitched leather bodice */}
-        <mesh position={[0, 1.02, 0.02]}>
-          <boxGeometry args={[0.44, 0.42, 0.28]} />
-          <meshStandardMaterial color="#6b4226" roughness={0.85} />
+        <mesh position={[0, 1.24, -0.18]} rotation={[0.25, 0, 0]}>
+          <cylinderGeometry args={[0.045, 0.028, 0.56, 8]} />
+          <meshStandardMaterial color="#1a120d" roughness={0.85} />
         </mesh>
-        {/* Warm amber-ochre draped sash */}
-        <mesh position={[0, 0.84, 0.15]} rotation={[0, 0, -0.35]}>
-          <boxGeometry args={[0.56, 0.14, 0.08]} />
-          <meshStandardMaterial color="#f59e0b" emissive="#d97706" emissiveIntensity={0.45} />
+        {/* Warm amber-ochre traveler sash / draped shoulder mantle */}
+        <mesh position={[0, 1.18, 0]} rotation={[0.1, 0, -0.22]}>
+          <torusGeometry args={[0.22, 0.042, 8, 20]} />
+          <meshStandardMaterial color="#d97706" emissive="#f59e0b" emissiveIntensity={0.45} roughness={0.75} />
         </mesh>
-
-        {/* Warm South Asian head, dark braid & golden head-trinket */}
-        <mesh position={[0, 1.48, 0]} castShadow>
-          <sphereGeometry args={[0.22, 14, 14]} />
-          <meshStandardMaterial color="#c88c60" roughness={0.68} />
-        </mesh>
-        <mesh position={[0, 1.56, -0.02]}>
-          <sphereGeometry args={[0.23, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6]} />
-          <meshStandardMaterial color="#1b1411" roughness={0.88} />
-        </mesh>
-        {/* Golden head-trinket */}
-        <mesh position={[0, 1.62, 0.21]}>
-          <sphereGeometry args={[0.045, 8, 8]} />
-          <meshStandardMaterial color="#fde68a" emissive="#fbbf24" emissiveIntensity={2.8} />
-        </mesh>
-        {/* Braids + green leaf accent */}
-        <mesh position={[-0.18, 1.15, -0.14]} rotation={[0.2, 0, 0.15]}>
-          <cylinderGeometry args={[0.045, 0.03, 0.62, 6]} />
-          <meshStandardMaterial color="#1b1411" />
-        </mesh>
-        <mesh position={[0.18, 1.15, -0.14]} rotation={[0.2, 0, -0.15]}>
-          <cylinderGeometry args={[0.045, 0.03, 0.62, 6]} />
-          <meshStandardMaterial color="#1b1411" />
-        </mesh>
-
-        {/* Carved twisting wooden Spirit Staff with emerald-gold crystal core */}
-        <group position={[0.42, 0.92, 0.22]} rotation={[0.18, 0, -0.12]}>
-          <mesh>
-            <cylinderGeometry args={[0.04, 0.05, 1.85, 8]} />
-            <meshStandardMaterial color="#5c3a21" roughness={0.88} />
-          </mesh>
-          <mesh ref={staffOrbRef} position={[0, 1.0, 0]}>
-            <octahedronGeometry args={[0.22, 0]} />
-            <meshStandardMaterial color="#34d399" emissive="#10b981" emissiveIntensity={1.8} />
-          </mesh>
-          <mesh position={[0, 1.0, 0]} rotation={[0.6, 0.5, 0]}>
-            <torusGeometry args={[0.26, 0.035, 8, 16]} />
-            <meshStandardMaterial color="#f5b942" emissive="#d97706" emissiveIntensity={1.6} />
-          </mesh>
+        {/* Prominent glowing Spirit Staff held beside Maya's right hand */}
+        <group position={[0.42, 0.90, 0.22]} rotation={[0.18, 0, -0.12]}>
+          <primitive object={worldStaff.group} />
         </group>
       </group>
 
-      {/* Ethereal Wolf Dash Form */}
-      <group ref={wolfRef} visible={false} position={[0, 0.55, 0]}>
-        <mesh scale={[0.7, 0.55, 1.4]}>
-          <sphereGeometry args={[0.62, 12, 10]} />
-          <meshStandardMaterial color="#a7f3d0" emissive="#34d399" emissiveIntensity={2.8} transparent opacity={0.85} />
-        </mesh>
-        <mesh position={[0, 0.22, 0.85]} scale={[0.5, 0.45, 0.65]}>
-          <coneGeometry args={[0.55, 1.1, 6]} />
-          <meshStandardMaterial color="#fef3c7" emissive="#f5b942" emissiveIntensity={3.0} transparent opacity={0.9} />
-        </mesh>
+      {/* Real GLB Ethereal Wolf Dash Form (Fox.glb running skeleton) */}
+      <group ref={wolfRef} visible={false}>
+        <group ref={wolfHostRef}>
+          <primitive object={wolfNorm.wrapper} />
+        </group>
       </group>
 
-      {/* Ethereal Hawk Glide Wings */}
-      <group ref={wingsRef} visible={false} position={[0, 1.15, -0.25]}>
-        <mesh position={[-1.05, 0.1, 0]}>
-          <boxGeometry args={[1.9, 0.08, 0.72]} />
-          <meshStandardMaterial color="#34d399" emissive="#f5b942" emissiveIntensity={2.0} transparent opacity={0.82} />
-        </mesh>
-        <mesh position={[1.05, 0.1, 0]}>
-          <boxGeometry args={[1.9, 0.08, 0.72]} />
-          <meshStandardMaterial color="#34d399" emissive="#f5b942" emissiveIntensity={2.0} transparent opacity={0.82} />
-        </mesh>
+      {/* Real GLB Ethereal Hawk Glide Companion (Parrot.glb flying skeleton) */}
+      <group ref={hawkRef} visible={false} position={[0, 1.65, -0.2]}>
+        <group ref={hawkHostRef}>
+          <primitive object={hawkNorm.wrapper} />
+        </group>
       </group>
 
       {/* Spirit Shield Dome */}
-      <mesh ref={shieldRef} visible={false} position={[0, 0.95, 0]}>
+      <mesh ref={shieldRef} visible={false} position={[0, 0.92, 0]}>
         <sphereGeometry args={[1.18, 18, 14]} />
         <meshStandardMaterial
           color="#34d399"
@@ -197,7 +329,7 @@ export const MayaController: React.FC = () => {
         />
       </mesh>
 
-      <pointLight position={[0.4, 1.5, 0.4]} color="#34d399" intensity={2.4} distance={5.5} />
+      <pointLight position={[0.4, 1.5, 0.4]} color="#34d399" intensity={2.4} distance={6} />
     </group>
   );
 };

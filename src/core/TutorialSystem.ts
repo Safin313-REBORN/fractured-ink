@@ -38,10 +38,10 @@ export const CHAPTER_TUTORIALS: Partial<Record<PlayableChapterId, ChapterTutoria
       { id: 'c1_camera', keyLabel: 'MOUSE / V', label: 'Camera Look', hint: 'Move mouse or press V to pan' },
     ],
     prompts: [
-      { id: 'wp-c1-move', stepId: 'c1_move', pos: [0.6, 3.6, -2.0], keyText: 'WASD', title: 'MOVE', subtext: 'Infiltrate the vault deck', theme: 'scifi' },
-      { id: 'wp-c1-jump', stepId: 'c1_jump', pos: [3.2, 4.1, -2.0], keyText: 'SPACE', title: 'JUMP x2', subtext: 'Clear laser gaps', theme: 'scifi' },
-      { id: 'wp-c1-sprint', stepId: 'c1_sprint', pos: [5.6, 3.6, -2.0], keyText: 'SHIFT', title: 'SPRINT', subtext: 'Burst slide forward', theme: 'scifi' },
-      { id: 'wp-c1-cam', stepId: 'c1_camera', pos: [8.4, 4.2, -2.0], keyText: 'MOUSE / V', title: 'CAMERA', subtext: 'Scan ahead for threats', theme: 'dual' },
+      { id: 'wp-c1-move', stepId: 'c1_move', pos: [0.0, 4.1, -2.5], keyText: 'WASD', title: 'MOVE', subtext: 'Infiltrate the vault deck', theme: 'scifi' },
+      { id: 'wp-c1-jump', stepId: 'c1_jump', pos: [4.2, 4.8, -2.5], keyText: 'SPACE', title: 'JUMP x2', subtext: 'Clear laser gaps', theme: 'scifi' },
+      { id: 'wp-c1-sprint', stepId: 'c1_sprint', pos: [8.4, 4.1, -2.5], keyText: 'SHIFT', title: 'SPRINT', subtext: 'Burst slide forward', theme: 'scifi' },
+      { id: 'wp-c1-cam', stepId: 'c1_camera', pos: [12.6, 5.2, -2.5], keyText: 'MOUSE / V', title: 'CAMERA', subtext: 'Scan ahead for threats', theme: 'dual' },
     ],
   },
 
@@ -73,10 +73,10 @@ export const CHAPTER_TUTORIALS: Partial<Record<PlayableChapterId, ChapterTutoria
       { id: 'c3_gravity', keyLabel: 'G', label: 'Gravity-Boot Flip', hint: 'Invert vertical gravity polarity' },
     ],
     prompts: [
-      { id: 'wp-c3-katana', stepId: 'c3_katana', pos: [2.2, 3.8, -2.0], keyText: 'J', title: 'KATANA', subtext: 'Plasma slash combo', theme: 'scifi' },
-      { id: 'wp-c3-parry', stepId: 'c3_parry', pos: [5.2, 3.8, -2.0], keyText: 'K', title: 'PARRY', subtext: 'Reflect enemy lasers', theme: 'scifi' },
-      { id: 'wp-c3-clock', stepId: 'c3_overclock', pos: [8.4, 4.1, -2.0], keyText: 'R', title: 'OVERCLOCK', subtext: 'Dilate time to 30%', theme: 'scifi' },
-      { id: 'wp-c3-grav', stepId: 'c3_gravity', pos: [11.6, 4.4, -2.0], keyText: 'G', title: 'GRAVITY', subtext: 'Invert boots polarity', theme: 'scifi' },
+      { id: 'wp-c3-katana', stepId: 'c3_katana', pos: [0.5, 4.2, -2.5], keyText: 'J', title: 'KATANA', subtext: 'Plasma slash combo', theme: 'scifi' },
+      { id: 'wp-c3-parry', stepId: 'c3_parry', pos: [5.5, 4.6, -2.5], keyText: 'K', title: 'PARRY', subtext: 'Reflect enemy lasers', theme: 'scifi' },
+      { id: 'wp-c3-clock', stepId: 'c3_overclock', pos: [10.5, 4.2, -2.5], keyText: 'R', title: 'OVERCLOCK', subtext: 'Dilate time to 30%', theme: 'scifi' },
+      { id: 'wp-c3-grav', stepId: 'c3_gravity', pos: [15.5, 4.8, -2.5], keyText: 'G', title: 'GRAVITY', subtext: 'Invert boots polarity', theme: 'scifi' },
     ],
   },
 
@@ -92,10 +92,10 @@ export const CHAPTER_TUTORIALS: Partial<Record<PlayableChapterId, ChapterTutoria
       { id: 'c4_midair', keyLabel: 'SPC → TAB', label: 'Mid-Air Phase-Shift', hint: 'Jump & press Tab while airborne!' },
     ],
     prompts: [
-      { id: 'wp-c4-staff', stepId: 'c4_staff', pos: [0.4, 4.0, -2.2], keyText: 'J', title: 'SPIRIT STAFF', subtext: 'Ranged orb & Ink Bloom', theme: 'fantasy' },
-      { id: 'wp-c4-shield', stepId: 'c4_shield', pos: [4.2, 4.0, -2.2], keyText: 'R', title: 'SPIRIT SHIELD', subtext: 'Protective golden ward', theme: 'fantasy' },
-      { id: 'wp-c4-wolf', stepId: 'c4_wolf', pos: [8.0, 4.0, -2.2], keyText: 'K', title: 'WOLF DASH', subtext: 'Dash safely past thorns', theme: 'fantasy' },
-      { id: 'wp-c4-air', stepId: 'c4_midair', pos: [12.0, 5.2, -2.2], keyText: 'SPC → TAB', title: 'MID-AIR SWAP', subtext: 'Safe checkpoint below!', theme: 'dual' },
+      { id: 'wp-c4-staff', stepId: 'c4_staff', pos: [0.0, 4.3, -2.5], keyText: 'J', title: 'SPIRIT STAFF', subtext: 'Ranged orb & Ink Bloom', theme: 'fantasy' },
+      { id: 'wp-c4-shield', stepId: 'c4_shield', pos: [4.4, 4.3, -2.5], keyText: 'R', title: 'SPIRIT SHIELD', subtext: 'Protective golden ward', theme: 'fantasy' },
+      { id: 'wp-c4-wolf', stepId: 'c4_wolf', pos: [8.8, 4.3, -2.5], keyText: 'K', title: 'WOLF DASH', subtext: 'Dash safely past thorns', theme: 'fantasy' },
+      { id: 'wp-c4-air', stepId: 'c4_midair', pos: [13.2, 5.4, -2.5], keyText: 'SPC → TAB', title: 'MID-AIR SWAP', subtext: 'Safe checkpoint below!', theme: 'dual' },
     ],
   },
 };

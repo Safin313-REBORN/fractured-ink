@@ -1,12 +1,213 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { useAnimations, useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import {
+  applyBossPBR,
+  applyDronePBR,
+  cloneAndNormalizeGLB,
+  cloneAndNormalizeMaxDim,
+  DRACO_PATH,
+  MODEL_PATHS,
+} from '../core/ModelUtils';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
-import { isLayerActive, physicsState } from '../core/PhysicsState';
+import { Enemy3D, isLayerActive, physicsState } from '../core/PhysicsState';
+
+/** Individual real-GLB Security Drone (DamagedHelmet.glb PBR chassis + thruster ring) */
+const DroneEnemyModel: React.FC = () => {
+  const gltf = useGLTF(MODEL_PATHS.drone, DRACO_PATH);
+  const norm = useMemo(() => {
+    const res = cloneAndNormalizeMaxDim(gltf.scene, 1.25, 0, false);
+    applyDronePBR(res.root);
+    return res;
+  }, [gltf.scene]);
+
+  return (
+    <group>
+      <primitive object={norm.wrapper} />
+      {/* Thin glowing thruster stabilizer ring */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.05, 0]}>
+        <torusGeometry args={[0.88, 0.045, 8, 28]} />
+        <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={2.6} toneMapped={false} />
+      </mesh>
+      {/* Crimson targeting eye visor */}
+      <mesh position={[0, 0.02, 0.56]}>
+        <boxGeometry args={[0.38, 0.08, 0.08]} />
+        <meshStandardMaterial color="#ff1f4b" emissive="#ef4444" emissiveIntensity={3.6} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+};
+
+/** Individual real-GLB Corrupted Thorn Brute (RobotExpressive.glb restyled corrupted stone) */
+const ThornBruteModel: React.FC<{ enemyIndex: number }> = ({ enemyIndex }) => {
+  const hostRef = useRef<THREE.Group>(null);
+  const gltf = useGLTF(MODEL_PATHS.boss, DRACO_PATH);
+  const norm = useMemo(() => {
+    const res = cloneAndNormalizeGLB(gltf.scene, 2.05, 0);
+    applyBossPBR(res.root, 'CORRUPTED');
+    return res;
+  }, [gltf.scene]);
+  const { actions, names } = useAnimations(gltf.animations, hostRef);
+
+  useEffect(() => {
+    const walk = names.find((n) => /walk/i.test(n)) || names.find((n) => /idle/i.test(n)) || names[0];
+    if (walk && actions[walk]) {
+      actions[walk]!.reset().play();
+      actions[walk]!.timeScale = 0.9 + (enemyIndex % 3) * 0.12;
+    }
+    return () => {
+      Object.values(actions).forEach((a) => a?.stop());
+    };
+  }, [actions, names, enemyIndex]);
+
+  return (
+    <group ref={hostRef} position={[0, -0.95, 0]}>
+      <primitive object={norm.wrapper} />
+    </group>
+  );
+};
+
+const EnemyPoolItem: React.FC<{
+  enemy: Enemy3D;
+  index: number;
+  registerRef: (el: THREE.Group | null) => void;
+}> = ({ enemy, index, registerRef }) => {
+  return (
+    <group ref={registerRef}>
+      {enemy.kind === 'drone' ? <DroneEnemyModel /> : <ThornBruteModel enemyIndex={index} />}
+    </group>
+  );
+};
 
 /**
- * Renders 3D Enemies (Security Drones, Thorn Brutes), Dual-Core Bosses
- * (Firewall Sentinel & Twin Warden Echo), and all active glowing projectiles
+ * Towering 4.20m Dual-Reality Boss (RobotExpressive.glb rigged skeleton)
+ * Swaps instantly between obsidian-chrome SCIFI mech and mossy-rune FANTASY colossus.
+ */
+const BossDualRig: React.FC<{
+  mode: 'SCIFI' | 'FANTASY';
+  visibleRef: React.RefObject<THREE.Group>;
+}> = ({ mode, visibleRef }) => {
+  const hostRef = useRef<THREE.Group>(null);
+  const currentClip = useRef<string>('');
+  const gltf = useGLTF(MODEL_PATHS.boss, DRACO_PATH);
+
+  const norm = useMemo(() => {
+    const res = cloneAndNormalizeGLB(gltf.scene, 4.20, Math.PI * 0.05);
+    applyBossPBR(res.root, mode);
+    return res;
+  }, [gltf.scene, mode]);
+
+  const { actions, names } = useAnimations(gltf.animations, hostRef);
+
+  useEffect(() => {
+    const idle = names.find((n) => /^idle$/i.test(n)) || names[0];
+    if (idle && actions[idle]) {
+      actions[idle]!.reset().play();
+      currentClip.current = idle;
+    }
+    return () => {
+      Object.values(actions).forEach((a) => a?.stop());
+    };
+  }, [actions, names]);
+
+  useFrame(() => {
+    const b = physicsState.boss;
+    if (!b) return;
+    const dead = mode === 'SCIFI' ? b.scifiHp <= 0 : b.fantasyHp <= 0;
+    const desired = dead
+      ? 'Death'
+      : b.telegraph > 0
+      ? 'Punch'
+      : 'Walking';
+    const match = names.find((n) => n.toLowerCase() === desired.toLowerCase()) || names[0];
+    if (match && actions[match] && currentClip.current !== match) {
+      const prev = actions[currentClip.current];
+      const next = actions[match]!;
+      if (prev) prev.fadeOut(0.18);
+      next.reset().fadeIn(0.18).play();
+      if (desired === 'Death') {
+        next.setLoop(THREE.LoopOnce, 1);
+        next.clampWhenFinished = true;
+      } else {
+        next.setLoop(THREE.LoopRepeat, Infinity);
+        next.clampWhenFinished = false;
+      }
+      currentClip.current = match;
+    }
+  });
+
+  return (
+    <group ref={visibleRef} visible={mode === 'SCIFI'}>
+      {/* Feet grounded flush on arena floor (boss.pos.y = 2.75, floor top = 0.70) */}
+      <group ref={hostRef} position={[0, -2.05, 0]}>
+        <primitive object={norm.wrapper} />
+      </group>
+      {/* Menacing dark obsidian armored helm visor mask & twin horned crests (fully encases GLB cartoon eyes!) */}
+      <group position={[0, 1.56, 0.56]}>
+        <mesh>
+          <boxGeometry args={[1.66, 0.74, 0.96]} />
+          <meshStandardMaterial
+            color={mode === 'SCIFI' ? '#090f1a' : '#1b2b24'}
+            metalness={mode === 'SCIFI' ? 0.94 : 0.22}
+            roughness={mode === 'SCIFI' ? 0.16 : 0.82}
+          />
+        </mesh>
+        <mesh position={[0, 0.04, 0.5]}>
+          <boxGeometry args={[1.28, 0.11, 0.06]} />
+          <meshStandardMaterial
+            color={mode === 'SCIFI' ? '#67e8f9' : '#fde68a'}
+            emissive={mode === 'SCIFI' ? '#22d3ee' : '#f5b942'}
+            emissiveIntensity={3.8}
+            toneMapped={false}
+          />
+        </mesh>
+        {[-0.74, 0.74].map((hx, idx) => (
+          <mesh key={idx} position={[hx, 0.56, -0.05]} rotation={[0.15, 0, hx < 0 ? 0.34 : -0.34]}>
+            <coneGeometry args={[0.16, 1.0, 6]} />
+            <meshStandardMaterial
+              color={mode === 'SCIFI' ? '#0f172a' : '#26382f'}
+              metalness={mode === 'SCIFI' ? 0.9 : 0.18}
+              roughness={mode === 'SCIFI' ? 0.2 : 0.85}
+            />
+          </mesh>
+        ))}
+      </group>
+      {/* Massive armored shoulder pauldrons */}
+      {[-1.35, 1.35].map((sx, idx) => (
+        <mesh key={idx} position={[sx, 0.72, 0]} rotation={[0, 0, sx < 0 ? 0.28 : -0.28]} castShadow>
+          <boxGeometry args={[0.88, 0.48, 1.05]} />
+          <meshStandardMaterial
+            color={mode === 'SCIFI' ? '#13243b' : '#233d32'}
+            metalness={mode === 'SCIFI' ? 0.88 : 0.15}
+            roughness={mode === 'SCIFI' ? 0.24 : 0.88}
+          />
+        </mesh>
+      ))}
+      {/* Glowing energy reactor core mounted on chest */}
+      <mesh position={[0, 0.15, 0.82]}>
+        <octahedronGeometry args={[0.4, 0]} />
+        <meshStandardMaterial
+          color={mode === 'SCIFI' ? '#67e8f9' : '#fde68a'}
+          emissive={mode === 'SCIFI' ? '#22d3ee' : '#f5b942'}
+          emissiveIntensity={3.0}
+          toneMapped={false}
+        />
+      </mesh>
+      {mode === 'FANTASY' && (
+        <mesh rotation={[0.4, 0, 0.6]} position={[0, 0.25, 0]}>
+          <torusGeometry args={[1.95, 0.08, 8, 32]} />
+          <meshStandardMaterial color="#a855f7" emissive="#9333ea" emissiveIntensity={1.6} />
+        </mesh>
+      )}
+      <pointLight color={mode === 'SCIFI' ? '#22d3ee' : '#34d399'} intensity={6} distance={12} />
+    </group>
+  );
+};
+
+/**
+ * Renders real-scale GLB Enemies (DamagedHelmet drones, RobotExpressive thorn brutes),
+ * Dual-Core 4.20m Rigged Bosses (Firewall Sentinel & Twin Warden), and active projectiles
  * directly from mutable physicsState at 60 FPS with ZERO React re-renders.
  */
 export const BossController: React.FC = () => {
@@ -34,11 +235,11 @@ export const BossController: React.FC = () => {
       m.visible = active;
       m.position.set(e.pos[0], e.pos[1], e.pos[2]);
       m.rotation.y = Math.sin(s.time * 2.5 + i) * 0.4;
-      const flashScale = e.hitFlash > 0 ? 1.22 : 1.0;
+      const flashScale = e.hitFlash > 0 ? 1.18 : 1.0;
       m.scale.set(flashScale, flashScale, flashScale);
     }
 
-    // 2. Update Boss (Firewall Sentinel / Twin Warden Echo)
+    // 2. Update 4.20m Dual-Reality Boss
     if (bossRef.current) {
       const b = s.boss;
       if (!b) {
@@ -46,7 +247,11 @@ export const BossController: React.FC = () => {
       } else {
         bossRef.current.visible = true;
         bossRef.current.position.set(b.pos[0], b.pos[1], b.pos[2]);
-        const pulse = b.hitFlash > 0 ? 1.12 : 1.0;
+        // Face slightly toward player along X axis
+        const dx = s.pos.x - b.pos[0];
+        const dz = s.pos.z - b.pos[2];
+        bossRef.current.rotation.y = Math.atan2(dx, Math.max(0.5, dz + 3));
+        const pulse = b.hitFlash > 0 ? 1.08 : 1.0;
         bossRef.current.scale.set(pulse, pulse, pulse);
         if (scifiMeshRef.current) scifiMeshRef.current.visible = reality !== 'FANTASY';
         if (fantasyMeshRef.current) fantasyMeshRef.current.visible = reality !== 'SCIFI';
@@ -78,109 +283,30 @@ export const BossController: React.FC = () => {
 
   return (
     <group>
-      {/* Pooled Enemies */}
+      {/* Pooled Real-GLB Enemies */}
       {physicsState.enemies.slice(0, 8).map((e, i) => (
-        <group
+        <EnemyPoolItem
           key={e.id}
-          ref={(el) => {
+          enemy={e}
+          index={i}
+          registerRef={(el) => {
             enemyRefs.current[i] = el;
           }}
-        >
-          {e.kind === 'drone' ? (
-            <>
-              <mesh>
-                <octahedronGeometry args={[0.68, 0]} />
-                <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.25} />
-              </mesh>
-              <mesh>
-                <torusGeometry args={[0.92, 0.08, 8, 18]} />
-                <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.2} />
-              </mesh>
-              <mesh position={[0, 0, 0.55]}>
-                <sphereGeometry args={[0.2, 8, 8]} />
-                <meshStandardMaterial color="#ff1f4b" emissive="#dc2626" emissiveIntensity={2.6} />
-              </mesh>
-            </>
-          ) : (
-            <>
-              <mesh>
-                <dodecahedronGeometry args={[0.85, 0]} />
-                <meshStandardMaterial color="#2e1065" emissive="#6b21a8" emissiveIntensity={0.9} roughness={0.8} />
-              </mesh>
-              <mesh position={[0, 0.9, 0]}>
-                <coneGeometry args={[0.35, 0.9, 5]} />
-                <meshStandardMaterial color="#c084fc" emissive="#9333ea" emissiveIntensity={1.6} />
-              </mesh>
-            </>
-          )}
-        </group>
+        />
       ))}
 
-      {/* Dual-Reality 3D Boss */}
+      {/* Towering 4.20m Dual-Reality Rigged Boss */}
       <group ref={bossRef} visible={false}>
-        {/* Telegraph ring */}
-        <mesh ref={telegraphRef} visible={false} rotation={[Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.88, 1.0, 28]} />
-          <meshBasicMaterial color="#fbbf24" transparent opacity={0.72} side={THREE.DoubleSide} />
+        <mesh ref={telegraphRef} visible={false} rotation={[Math.PI / 2, 0, 0]} position={[0, -1.9, 0]}>
+          <ringGeometry args={[0.88, 1.0, 32]} />
+          <meshBasicMaterial color="#fbbf24" transparent opacity={0.78} side={THREE.DoubleSide} />
         </mesh>
 
-        {/* SCIFI Form: Obsidian-Cyan Armored Mech-Golem (high silhouette contrast) */}
-        <group ref={scifiMeshRef}>
-          <mesh castShadow>
-            <boxGeometry args={[2.8, 3.0, 1.8]} />
-            <meshStandardMaterial color="#1f354e" metalness={0.78} roughness={0.28} />
-          </mesh>
-          {/* Glowing cyan shoulder rim bars for crisp silhouette against dark skyline */}
-          <mesh position={[0, 1.48, 0.92]}>
-            <boxGeometry args={[2.86, 0.14, 0.1]} />
-            <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={1.8} />
-          </mesh>
-          <mesh position={[0, 0.1, 0.96]}>
-            <octahedronGeometry args={[0.72, 0]} />
-            <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={2.6} />
-          </mesh>
-          {[-2.2, 2.2].map((ax, idx) => (
-            <mesh key={idx} position={[ax, 0.2, 0.3]}>
-              <boxGeometry args={[1.0, 1.9, 1.1]} />
-              <meshStandardMaterial color="#213852" metalness={0.76} roughness={0.3} />
-            </mesh>
-          ))}
-          <mesh position={[0, 1.9, 0]}>
-            <boxGeometry args={[1.4, 0.9, 1.2]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.2} />
-          </mesh>
-          <mesh position={[0, 1.95, 0.64]}>
-            <boxGeometry args={[0.9, 0.14, 0.1]} />
-            <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={3.2} />
-          </mesh>
-          <pointLight color="#22d3ee" intensity={5} distance={10} />
-        </group>
-
-        {/* FANTASY Form: Mossy Ancient Stone Colossus bound in purple vines */}
-        <group ref={fantasyMeshRef} visible={false}>
-          <mesh castShadow>
-            <dodecahedronGeometry args={[1.9, 0]} />
-            <meshStandardMaterial color="#2c3e35" roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 0.1, 1.35]}>
-            <octahedronGeometry args={[0.68, 0]} />
-            <meshStandardMaterial color="#f5b942" emissive="#d97706" emissiveIntensity={2.2} />
-          </mesh>
-          <mesh rotation={[0.4, 0, 0.6]}>
-            <torusGeometry args={[1.85, 0.16, 8, 20]} />
-            <meshStandardMaterial color="#581c87" emissive="#9333ea" emissiveIntensity={1.4} />
-          </mesh>
-          {[-2.35, 2.35].map((ax, idx) => (
-            <mesh key={idx} position={[ax, 0.1, 0.2]}>
-              <dodecahedronGeometry args={[0.78, 0]} />
-              <meshStandardMaterial color="#1f2d24" roughness={0.92} />
-            </mesh>
-          ))}
-          <pointLight color="#34d399" intensity={5} distance={10} />
-        </group>
+        <BossDualRig mode="SCIFI" visibleRef={scifiMeshRef} />
+        <BossDualRig mode="FANTASY" visibleRef={fantasyMeshRef} />
       </group>
 
-      {/* Pooled Projectiles */}
+      {/* Pooled Glowing Projectiles */}
       {Array.from({ length: 24 }).map((_, i) => (
         <mesh
           key={i}
@@ -189,8 +315,8 @@ export const BossController: React.FC = () => {
           }}
           visible={false}
         >
-          <sphereGeometry args={[0.32, 10, 10]} />
-          <meshStandardMaterial color="#22d3ee" emissive="#22d3ee" emissiveIntensity={2.8} />
+          <sphereGeometry args={[0.3, 12, 12]} />
+          <meshStandardMaterial color="#22d3ee" emissive="#22d3ee" emissiveIntensity={3.2} toneMapped={false} />
         </mesh>
       ))}
     </group>
