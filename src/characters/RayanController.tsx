@@ -11,7 +11,10 @@ import { physicsState } from '../core/PhysicsState';
  */
 export const RayanController: React.FC = () => {
   const reality = usePhaseShiftStore((s) => s.reality);
+  const cameraMode = usePhaseShiftStore((s) => s.cameraMode);
   const rootRef = useRef<THREE.Group>(null);
+  const bodyRef = useRef<THREE.Group>(null);
+  const fpRef = useRef<THREE.Group>(null);
   const leftLegRef = useRef<THREE.Mesh>(null);
   const rightLegRef = useRef<THREE.Mesh>(null);
   const slashRef = useRef<THREE.Mesh>(null);
@@ -28,6 +31,20 @@ export const RayanController: React.FC = () => {
     rootRef.current.position.set(s.pos.x, s.pos.y, s.pos.z);
     rootRef.current.rotation.y = s.facingYaw;
     rootRef.current.rotation.z = s.gravityInverted ? Math.PI : 0;
+
+    const isFP = cameraMode === 'firstperson';
+    if (bodyRef.current) {
+      bodyRef.current.visible = !isFP;
+      bodyRef.current.position.y = Math.sin(s.time * 3.0) * 0.02;
+    }
+    if (fpRef.current) {
+      fpRef.current.visible = isFP;
+      const sway = Math.sin(s.time * 2.4) * 0.02;
+      const slashAng = s.slashTimer > 0 ? -0.95 + (0.24 - s.slashTimer) * 5.2 : 0;
+      const parryAng = s.parryTimer > 0 ? 1.05 : 0;
+      fpRef.current.position.set(-0.56, 0.96 + sway, 0.98);
+      fpRef.current.rotation.set(0.18 + slashAng * 0.5, 0.28 + slashAng * 0.55, -0.25 + parryAng);
+    }
 
     const swing = s.grounded ? Math.sin(s.walkCycle) * 0.48 : 0.3;
     if (leftLegRef.current) leftLegRef.current.rotation.x = swing;
@@ -48,6 +65,23 @@ export const RayanController: React.FC = () => {
 
   return (
     <group ref={rootRef}>
+      {/* First-Person 3D Cyber-Katana Viewmodel */}
+      <group ref={fpRef} visible={false} scale={[0.72, 0.72, 0.72]}>
+        <mesh position={[0.04, -0.1, -0.18]} rotation={[0.5, 0, 0]}>
+          <boxGeometry args={[0.14, 0.14, 0.45]} />
+          <meshStandardMaterial color="#0f172a" metalness={0.7} roughness={0.3} />
+        </mesh>
+        <mesh position={[0.04, 0.02, -0.22]}>
+          <boxGeometry args={[0.16, 0.04, 0.12]} />
+          <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={2.8} />
+        </mesh>
+        <mesh position={[0, 0.48, 0.25]} rotation={[-0.35, 0, 0]}>
+          <boxGeometry args={[0.05, 1.25, 0.08]} />
+          <meshStandardMaterial color="#e0f9ff" emissive="#22d3ee" emissiveIntensity={3.2} />
+        </mesh>
+      </group>
+
+      <group ref={bodyRef}>
       {/* Left & Right legs + blue-lit Gravity Boots */}
       <mesh ref={leftLegRef} position={[-0.18, 0.44, 0]} castShadow>
         <boxGeometry args={[0.2, 0.72, 0.22]} />
@@ -148,6 +182,7 @@ export const RayanController: React.FC = () => {
       </mesh>
 
       <pointLight position={[0, 1.2, 0.5]} color="#22d3ee" intensity={2.2} distance={5} />
+      </group>
     </group>
   );
 };

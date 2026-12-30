@@ -20,6 +20,8 @@ import { physicsState, resolveSwapUnstuck, respawnAtCheckpoint3D } from '../core
 
 export const DualHUD: React.FC = () => {
   const reality = usePhaseShiftStore((s) => s.reality);
+  const cameraMode = usePhaseShiftStore((s) => s.cameraMode);
+  const cycleCameraMode = usePhaseShiftStore((s) => s.cycleCameraMode);
   const chapter = usePhaseShiftStore((s) => s.chapter);
   const shiftCount = usePhaseShiftStore((s) => s.shiftCount);
   const shiftPulse = usePhaseShiftStore((s) => s.shiftPulse);
@@ -98,6 +100,33 @@ export const DualHUD: React.FC = () => {
           key={shiftPulse.id}
           className={shiftPulse.to === 'SCIFI' ? 'anim-flash-scifi' : 'anim-flash-fantasy'}
           style={{ position: 'fixed', inset: 0, zIndex: 12, pointerEvents: 'none' }}
+        />
+      )}
+
+      {/* Subtle Real-Life Lens Atmosphere (rain-mist sheen / warm sun bokeh / low-HP heartbeat) */}
+      <div
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 6,
+          pointerEvents: 'none',
+          background:
+            isSci
+              ? 'radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 60%, rgba(6,24,42,0.42) 100%)'
+              : isSync
+                ? 'radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 58%, rgba(245,185,66,0.16) 100%)'
+                : 'radial-gradient(circle at 82% 14%, rgba(254,243,199,0.14) 0%, rgba(52,211,153,0.05) 28%, rgba(0,0,0,0) 58%), radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 62%, rgba(6,28,22,0.34) 100%)',
+        }}
+      />
+      {hp <= 2 && !failed && !chapterCleared && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 11,
+            pointerEvents: 'none',
+            boxShadow: 'inset 0 0 110px rgba(225,29,72,0.52)',
+          }}
         />
       )}
 
@@ -242,6 +271,23 @@ export const DualHUD: React.FC = () => {
             <span>SHIFTS {shiftCount}</span>
             <span style={{ color: '#475569' }}>|</span>
             <span>{fmtTime(elapsedSec)}</span>
+            <span style={{ color: '#475569' }}>|</span>
+            <button
+              onClick={cycleCameraMode}
+              title="Switch Camera (B)"
+              style={{
+                cursor: 'pointer',
+                background: 'rgba(15,23,42,0.8)',
+                border: '1px solid rgba(34,211,238,0.4)',
+                color: '#a5f3fc',
+                borderRadius: '4px',
+                padding: '1px 6px',
+                fontSize: '0.54rem',
+                fontWeight: 700,
+              }}
+            >
+              CAM: {cameraMode === 'firstperson' ? '1ST-P' : cameraMode === 'side' ? 'SIDE' : '3D'} [B]
+            </button>
             <span style={{ color: '#475569' }}>|</span>
             <button onClick={toggleCodex} title="Lore Codex (C)" style={{ background: 'none', border: 'none', color: '#fde68a', cursor: 'pointer', display: 'flex' }}><BookOpen size={13} /></button>
             <button onClick={toggleHelp} title="Controls" style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex' }}><HelpCircle size={13} /></button>

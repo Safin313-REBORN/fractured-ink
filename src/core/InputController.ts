@@ -87,6 +87,10 @@ class InputControllerClass {
         store.activateSyncMode([physicsState.pos.x, physicsState.pos.y + 1, physicsState.pos.z]);
         return;
       }
+      if (code === 'KeyB') {
+        store.cycleCameraMode();
+        return;
+      }
       if (code === 'Enter' && store.activeDialogue) {
         store.advanceDialogue();
         return;

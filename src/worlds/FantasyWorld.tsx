@@ -3,10 +3,13 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { PlatformBox, physicsState } from '../core/PhysicsState';
+import { getPBRTextures } from './ProceduralTextures';
 
 export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }) => {
   const reality = usePhaseShiftStore((s) => s.reality);
   const isActive = reality === 'FANTASY' || reality === 'SYNC';
+  const barkTex = useMemo(() => getPBRTextures('fantasyBark'), []);
+  const stoneTex = useMemo(() => getPBRTextures('fantasyStone'), []);
 
   const trees = useMemo(
     () =>
@@ -86,7 +89,7 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
           <group key={i} position={[t.x, -4, t.z]}>
             <mesh position={[0, t.h * 0.5, 0]}>
               <cylinderGeometry args={[t.r * 0.65, t.r, t.h, 8]} />
-              <meshStandardMaterial color="#1f2d24" roughness={0.92} />
+              <meshStandardMaterial map={barkTex.map} bumpMap={barkTex.bumpMap} bumpScale={0.08} roughness={0.94} />
             </mesh>
             {/* Glowing watercolor canopy crown */}
             <mesh position={[0, t.h + 0.5, 0]}>
@@ -102,7 +105,7 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
             {i % 3 === 0 && (
               <mesh position={[2.2, 0.2, 2.5]} rotation={[0, 0.18, 0]}>
                 <torusGeometry args={[3.4, 0.48, 8, 20, Math.PI]} />
-                <meshStandardMaterial color="#354f44" roughness={0.92} />
+                <meshStandardMaterial map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.08} roughness={0.92} />
               </mesh>
             )}
           </group>
@@ -113,6 +116,14 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
           <mesh key={i} position={[l.x, l.y, l.z]}>
             <sphereGeometry args={[0.26, 10, 10]} />
             <meshStandardMaterial color="#fef3c7" emissive="#f5b942" emissiveIntensity={3.2} />
+          </mesh>
+        ))}
+
+        {/* Warm volumetric god-ray shafts streaming through forest canopy */}
+        {[4, 16, 28, 40].map((gx, i) => (
+          <mesh key={i} position={[gx, 7, -4.5]} rotation={[0, 0, -0.32]}>
+            <cylinderGeometry args={[0.9, 3.8, 26, 8, 1, true]} />
+            <meshBasicMaterial color="#fde68a" transparent opacity={0.055} depthWrite={false} side={THREE.DoubleSide} />
           </mesh>
         ))}
 
@@ -139,6 +150,8 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
 const FantasyPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ p, isActive }) => {
   const meshRef = useRef<THREE.Group>(null);
   const pulseRef = useRef<THREE.Mesh>(null);
+  // Hooks MUST stay unconditionally at top of component!
+  const stoneTex = useMemo(() => getPBRTextures('fantasyStone'), []);
 
   const solidRef = useRef<THREE.Mesh>(null);
   const capRef = useRef<THREE.Mesh>(null);
@@ -270,12 +283,12 @@ const FantasyPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ 
     );
   }
 
-  // Glowing mossy stone ruin / giant ancient root bridge
+  // Glowing mossy stone ruin / giant ancient root bridge with weathered PBR bump relief
   return (
     <group ref={meshRef} position={p.pos}>
       <mesh receiveShadow castShadow>
         <boxGeometry args={p.size} />
-        <meshStandardMaterial color="#273e34" roughness={0.88} metalness={0.08} />
+        <meshStandardMaterial map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.09} roughness={0.88} metalness={0.06} />
       </mesh>
       {/* Lush glowing emerald moss cap */}
       <mesh position={[0, p.size[1] * 0.5 + 0.04, 0]}>

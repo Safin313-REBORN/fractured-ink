@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { PlatformBox, physicsState } from '../core/PhysicsState';
+import { getPBRTextures } from './ProceduralTextures';
 
 /**
  * Towering 9-foot 4-armed biomechanical Archivist projection looming over the vault.
@@ -126,6 +127,8 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
   const reality = usePhaseShiftStore((s) => s.reality);
   const chapter = usePhaseShiftStore((s) => s.chapter);
   const isActive = reality === 'SCIFI' || reality === 'SYNC';
+  const abyssTex = useMemo(() => getPBRTextures('scifiAbyss'), []);
+  const lightningRef = useRef<THREE.DirectionalLight>(null);
   const towers = useMemo(
     () =>
       Array.from({ length: 18 }).map((_, i) => ({
@@ -162,6 +165,11 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
       }
       attr.needsUpdate = true;
     }
+    // Subtle realistic distant lightning flash across rainy skyline
+    if (lightningRef.current && isActive) {
+      const cycle = physicsState.time % 11.5;
+      lightningRef.current.intensity = cycle > 11.15 && cycle < 11.3 ? 3.2 : 0.0;
+    }
   });
 
   const scifiPlatforms = platforms.filter((p) => p.layer === 'scifi-only');
@@ -184,6 +192,7 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
             shadow-mapSize-height={1024}
           />
           <directionalLight position={[-15, 8, -10]} intensity={0.95} color="#06b6d4" />
+          <directionalLight ref={lightningRef} position={[4, 24, -18]} intensity={0} color="#e0f2fe" />
         </>
       )}
 
@@ -203,10 +212,10 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
           </group>
         ))}
 
-        {/* Deep cyberpunk grid abyss floor for true 3D vertical depth */}
+        {/* Deep wet neon-reflected asphalt abyss floor */}
         <mesh position={[22, -6.8, -8]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[180, 120]} />
-          <meshStandardMaterial color="#040b16" emissive="#082f49" emissiveIntensity={0.25} roughness={0.5} metalness={0.75} />
+          <meshStandardMaterial map={abyssTex.map} roughness={0.28} metalness={0.82} />
         </mesh>
         <gridHelper args={[140, 56, '#0891b2', '#0c2338']} position={[22, -6.72, -8]} />
 
@@ -230,6 +239,8 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
 const SciFiPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ p, isActive }) => {
   const meshRef = useRef<THREE.Group>(null);
   const pulseRef = useRef<THREE.Mesh>(null);
+  // Hooks MUST stay unconditionally at top of component!
+  const metalTex = useMemo(() => getPBRTextures('scifiMetal'), []);
 
   useFrame(() => {
     if (meshRef.current) {
@@ -327,12 +338,20 @@ const SciFiPlatformMesh: React.FC<{ p: PlatformBox; isActive: boolean }> = ({ p,
     );
   }
 
-  // Sleek metallic cyan hard-light bridge / neon platform
+  // Sleek metallic cyan hard-light bridge / neon platform with wet brushed PBR texture
   return (
     <group ref={meshRef} position={p.pos}>
       <mesh receiveShadow castShadow>
         <boxGeometry args={p.size} />
-        <meshStandardMaterial color="#192e46" metalness={0.68} roughness={0.32} />
+        <meshStandardMaterial
+          map={metalTex.map}
+          bumpMap={metalTex.bumpMap}
+          bumpScale={0.07}
+          emissive="#0d2a45"
+          emissiveIntensity={0.28}
+          metalness={0.74}
+          roughness={0.24}
+        />
       </mesh>
       {/* Glowing cyan top trim strip */}
       <mesh position={[0, p.size[1] * 0.5 + 0.02, 0]}>

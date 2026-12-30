@@ -11,7 +11,9 @@ import { physicsState } from '../core/PhysicsState';
  */
 export const MayaController: React.FC = () => {
   const reality = usePhaseShiftStore((s) => s.reality);
+  const cameraMode = usePhaseShiftStore((s) => s.cameraMode);
   const rootRef = useRef<THREE.Group>(null);
+  const fpRef = useRef<THREE.Group>(null);
   const humanRef = useRef<THREE.Group>(null);
   const wolfRef = useRef<THREE.Group>(null);
   const wingsRef = useRef<THREE.Group>(null);
@@ -29,9 +31,16 @@ export const MayaController: React.FC = () => {
     rootRef.current.rotation.y = s.facingYaw;
 
     const isWolf = s.wolfTimer > 0;
+    const isFP = cameraMode === 'firstperson';
     if (humanRef.current) {
-      humanRef.current.visible = !isWolf;
-      humanRef.current.position.y = s.grounded ? Math.abs(Math.sin(s.walkCycle)) * 0.08 : 0;
+      humanRef.current.visible = !isWolf && !isFP;
+      humanRef.current.position.y = s.grounded ? Math.abs(Math.sin(s.walkCycle)) * 0.08 : Math.sin(s.time * 2.8) * 0.025;
+    }
+    if (fpRef.current) {
+      fpRef.current.visible = isFP && !isWolf;
+      const castThrust = s.slashTimer > 0 ? 0.45 : 0;
+      fpRef.current.position.set(-0.58, 0.88 + Math.sin(s.time * 2.4) * 0.02, 1.02 + castThrust);
+      fpRef.current.rotation.set(0.28 + castThrust * 0.45, 0.24, -0.18);
     }
     if (wolfRef.current) {
       wolfRef.current.visible = isWolf;
@@ -54,6 +63,26 @@ export const MayaController: React.FC = () => {
 
   return (
     <group ref={rootRef}>
+      {/* First-Person 3D Spirit Staff Viewmodel */}
+      <group ref={fpRef} visible={false} scale={[0.68, 0.68, 0.68]}>
+        <mesh position={[0.04, -0.1, -0.16]} rotation={[0.45, 0, 0]}>
+          <boxGeometry args={[0.13, 0.13, 0.42]} />
+          <meshStandardMaterial color="#6b4226" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 0.25, 0.15]} rotation={[-0.25, 0, 0]}>
+          <cylinderGeometry args={[0.038, 0.048, 1.5, 8]} />
+          <meshStandardMaterial color="#5c3a21" roughness={0.88} />
+        </mesh>
+        <mesh position={[0, 0.96, 0.34]}>
+          <octahedronGeometry args={[0.18, 0]} />
+          <meshStandardMaterial color="#34d399" emissive="#10b981" emissiveIntensity={2.8} />
+        </mesh>
+        <mesh position={[0, 0.96, 0.34]} rotation={[0.6, 0.4, 0]}>
+          <torusGeometry args={[0.24, 0.03, 8, 18]} />
+          <meshStandardMaterial color="#fde68a" emissive="#f5b942" emissiveIntensity={2.4} />
+        </mesh>
+      </group>
+
       {/* Standard Maya Avatar */}
       <group ref={humanRef}>
         {/* Legs & laced leather boots */}

@@ -5,6 +5,7 @@ import { audioEngine } from './AudioEngine';
 import { physicsState, registerLevel3D } from './PhysicsState';
 
 export type Reality = 'SCIFI' | 'FANTASY' | 'SYNC';
+export type CameraMode = 'action' | 'firstperson' | 'side';
 export type ScreenMode = 'title' | 'hub' | 'play';
 export type PlayableChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 8 | 44;
 export type SpeakerId = 'rayan' | 'maya' | 'archivist';
@@ -90,6 +91,7 @@ function saveProgress(p: SavedProgress): void {
 interface PhaseShiftStore {
   screen: ScreenMode;
   hubTab: 'campaign' | 'codex' | 'sketchbook';
+  cameraMode: CameraMode;
   reality: Reality;
   chapter: PlayableChapterId;
   runId: number;
@@ -182,6 +184,8 @@ interface PhaseShiftStore {
   completeTutorialStep: (stepId: string) => void;
   setTutorialSlowMo: (active: boolean) => void;
   toggleSkipTutorial: () => void;
+  cycleCameraMode: () => void;
+  setCameraMode: (m: CameraMode) => void;
   completeChapter: () => void;
 }
 
@@ -192,6 +196,7 @@ const DIALOGUE_MAP = dialoguesData as Record<string, DialogueEntry[]>;
 export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
   screen: 'title',
   hubTab: 'campaign',
+  cameraMode: 'action',
   reality: 'SCIFI',
   chapter: 1,
   runId: 1,
@@ -478,6 +483,17 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
     get().updateSettings({ skipTutorial: nextSkip });
     get().showToast(nextSkip ? 'TUTORIAL HIDDEN' : 'TUTORIAL ENABLED');
   },
+
+  cycleCameraMode: () => {
+    const order: CameraMode[] = ['action', 'firstperson', 'side'];
+    const cur = get().cameraMode;
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    set({ cameraMode: next });
+    const lbl = next === 'firstperson' ? '1ST-PERSON IMMERSIVE CAM' : next === 'side' ? 'TACTICAL SIDE 3D CAM' : 'CINEMATIC 3D ACTION CAM';
+    get().showToast(`CAMERA → ${lbl}`);
+  },
+
+  setCameraMode: (m) => set({ cameraMode: m }),
 
   completeChapter: () => {
     const s = get();

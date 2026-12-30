@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { Canvas } from '@react-three/fiber';
+import * as THREE from 'three';
 import { BossController } from './characters/BossController';
 import { MayaController } from './characters/MayaController';
 import { RayanController } from './characters/RayanController';
@@ -69,6 +70,11 @@ export const App: React.FC = () => {
           frameloop={screen === 'play' ? 'always' : 'demand'}
           shadows={shadows}
           dpr={highQuality ? [1, 1.5] : 1}
+          gl={{
+            antialias: true,
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 1.12,
+          }}
           camera={{ fov: 48, near: 0.1, far: 180, position: [2, 5.5, 14.5] }}
         >
           <SceneContent />

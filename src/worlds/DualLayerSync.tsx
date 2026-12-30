@@ -1,9 +1,11 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { audioEngine } from '../core/AudioEngine';
 import { InputController } from '../core/InputController';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { getBossHud, PlatformBox, physicsState, stepPlayerPhysics } from '../core/PhysicsState';
+import { getPBRTextures } from './ProceduralTextures';
 
 const SHOCKWAVE_VERT = `
   varying vec2 vUv;
@@ -50,10 +52,20 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
 
   const shockRef = useRef<THREE.Mesh>(null);
   const bloomRef = useRef<THREE.Mesh>(null);
+  const shadowDiscRef = useRef<THREE.Mesh>(null);
+  const landRippleRef = useRef<THREE.Mesh>(null);
   const grappleLineRef = useRef<THREE.Mesh>(null);
   const portalRef = useRef<THREE.Group>(null);
   const trainScrollRef = useRef<THREE.Group>(null);
   const telemetryAcc = useRef(0);
+  const wasGrounded = useRef(true);
+  const prevStepPhase = useRef(0);
+  const landRippleTimer = useRef(0);
+
+  const scifiMetalTex = useMemo(() => getPBRTextures('scifiMetal'), []);
+  const fantasyStoneTex = useMemo(() => getPBRTextures('fantasyStone'), []);
+  const origamiTex = useMemo(() => getPBRTextures('origamiPaper'), []);
+  const moltenTex = useMemo(() => getPBRTextures('moltenRock'), []);
 
   const shockUniforms = useMemo(
     () => ({
@@ -89,23 +101,101 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
       });
     }
 
+    // Tactile Footstep & Landing Foley + Landing Ripple
     const s = physicsState;
+    const hSpd = Math.hypot(s.vel.x, s.vel.z);
+    if (s.grounded && hSpd > 1.2) {
+      const stepPhase = Math.floor(s.walkCycle / Math.PI);
+      if (stepPhase !== prevStepPhase.current) {
+        prevStepPhase.current = stepPhase;
+        audioEngine.sfxFootstep(store.reality, hSpd > 10.5);
+      }
+    }
+    if (!wasGrounded.current && s.grounded) {
+      audioEngine.sfxLand(store.reality, Math.abs(s.vel.y) / 14);
+      landRippleTimer.current = 0.42;
+      if (landRippleRef.current) {
+        landRippleRef.current.position.set(s.pos.x, s.pos.y + 0.04, s.pos.z);
+      }
+    }
+    wasGrounded.current = s.grounded;
+
+    if (landRippleRef.current) {
+      if (landRippleTimer.current > 0) {
+        landRippleTimer.current = Math.max(0, landRippleTimer.current - dt);
+        const prog = 1 - landRippleTimer.current / 0.42;
+        const r = 0.35 + prog * 1.9;
+        landRippleRef.current.visible = true;
+        landRippleRef.current.scale.set(r, r, r);
+        (landRippleRef.current.material as THREE.MeshBasicMaterial).opacity = (1 - prog) * 0.6;
+      } else {
+        landRippleRef.current.visible = false;
+      }
+    }
+
+    // Dynamic Ground Contact Shadow beneath character for realistic depth
+    if (shadowDiscRef.current) {
+      let floorY = -99;
+      for (const p of s.platforms) {
+        if (p.disabled || p.kind === 'goal' || p.kind === 'updraft' || p.kind === 'laserGate') continue;
+        if (store.reality !== 'SYNC' && p.layer !== 'shared' && ((p.layer === 'scifi-only' && store.reality !== 'SCIFI') || (p.layer === 'fantasy-only' && store.reality !== 'FANTASY'))) continue;
+        if (Math.abs(s.pos.x - p.pos[0]) < p.size[0] * 0.52 && Math.abs(s.pos.z - p.pos[2]) < p.size[2] * 0.52) {
+          const top = p.pos[1] + p.size[1] * 0.5;
+          if (top <= s.pos.y + 0.25 && top > floorY) floorY = top;
+        }
+      }
+      if (floorY > -50 && store.cameraMode !== 'firstperson') {
+        const h = Math.max(0, s.pos.y - floorY);
+        const sc = Math.max(0.42, 1.0 - h * 0.08);
+        shadowDiscRef.current.visible = true;
+        shadowDiscRef.current.position.set(s.pos.x, floorY + 0.075, s.pos.z);
+        shadowDiscRef.current.scale.set(sc, sc, sc);
+        (shadowDiscRef.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0.22, 0.78 - h * 0.08);
+      } else {
+        shadowDiscRef.current.visible = false;
+      }
+    }
+
+    // 3 Real-Life Camera Modes: Action 3D | 1st-Person Immersive | Tactical Side 3D
     const shakeScale = store.settings.screenShake ? s.cameraShake * 0.35 : 0;
     const shakeX = shakeScale > 0 ? (Math.random() - 0.5) * shakeScale : 0;
     const shakeY = shakeScale > 0 ? (Math.random() - 0.5) * shakeScale : 0;
+    const perspCam = camera as THREE.PerspectiveCamera;
+    const targetFov =
+      store.cameraMode === 'firstperson'
+        ? Math.min(78, 66 + hSpd * 0.7)
+        : Math.min(58, 48 + Math.max(0, hSpd - 6) * 1.15);
+    perspCam.fov += (targetFov - perspCam.fov) * Math.min(1, dt * 7);
+    perspCam.updateProjectionMatrix();
 
-    // Frame boss arenas centered nicely, normal stages with forward lookahead + gentle mouse look
-    const lookX = s.boss ? s.pos.x * 0.55 + s.boss.pos[0] * 0.45 : s.pos.x + 2.2;
-    const camZ = s.boss ? 19.5 : 14.5 + s.pos.z * 0.4;
-
-    _camTarget.set(
-      lookX + lookOffX + (s.boss ? 0 : s.vel.x * 0.12) + shakeX,
-      Math.max(3.2, s.pos.y + 4.4 - lookOffY) + shakeY,
-      camZ
-    );
-    camera.position.lerp(_camTarget, Math.min(1, dt * 6.0));
-    _camLook.set(lookX, Math.max(1.2, s.pos.y + 1.4), s.pos.z * 0.65);
-    camera.lookAt(_camLook);
+    if (store.cameraMode === 'firstperson') {
+      const bob = s.grounded && hSpd > 0.6 ? Math.sin(s.walkCycle * 2) * 0.085 : Math.sin(s.time * 2.1) * 0.025;
+      const fx = Math.sin(s.facingYaw);
+      const fz = Math.cos(s.facingYaw);
+      _camTarget.set(s.pos.x + fx * 0.25 + shakeX * 0.25, s.pos.y + 1.48 + bob + shakeY * 0.25, s.pos.z + fz * 0.25);
+      camera.position.lerp(_camTarget, Math.min(1, dt * 16));
+      _camLook.set(s.pos.x + fx * 12 + lookOffX * 5, s.pos.y + 1.42 - lookOffY * 4, s.pos.z + fz * 12);
+      camera.lookAt(_camLook);
+    } else if (store.cameraMode === 'side') {
+      const lookX = s.boss ? s.pos.x * 0.5 + s.boss.pos[0] * 0.5 : s.pos.x + 2.5;
+      _camTarget.set(lookX + shakeX, Math.max(2.6, s.pos.y + 2.8) + shakeY, s.boss ? 21 : 17.5);
+      camera.position.lerp(_camTarget, Math.min(1, dt * 6.5));
+      _camLook.set(lookX, Math.max(1.0, s.pos.y + 1.4), 0);
+      camera.lookAt(_camLook);
+    } else {
+      // Cinematic 3D Action Follow Cam (angled slightly for rich depth!)
+      const lookX = s.boss ? s.pos.x * 0.55 + s.boss.pos[0] * 0.45 : s.pos.x + 2.2;
+      const camZ = s.boss ? 19.0 : 13.8 + s.pos.z * 0.4;
+      const breathe = Math.sin(s.time * 1.4) * 0.1;
+      _camTarget.set(
+        lookX - 0.8 + lookOffX + (s.boss ? 0 : s.vel.x * 0.14) + shakeX,
+        Math.max(3.1, s.pos.y + 4.0) + breathe + shakeY,
+        camZ
+      );
+      camera.position.lerp(_camTarget, Math.min(1, dt * 6.0));
+      _camLook.set(lookX + 0.4, Math.max(1.1, s.pos.y + 1.35), s.pos.z * 0.65);
+      camera.lookAt(_camLook);
+    }
 
     // High-speed passing beams for Ch 6 Paper Train
     if (trainScrollRef.current && s.isMovingTrain) {
@@ -211,14 +301,14 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
           ) : p.kind === 'lava' ? (
             <mesh>
               <boxGeometry args={p.size} />
-              <meshStandardMaterial color="#ea580c" emissive="#f97316" emissiveIntensity={1.65} />
+              <meshStandardMaterial map={moltenTex.map} emissive="#f97316" emissiveMap={moltenTex.map} emissiveIntensity={1.55} />
             </mesh>
           ) : isTrain && reality === 'FANTASY' ? (
-            // Folded Cream Origami Paper Train Car!
+            // Folded Cream Origami Paper Train Car with paper grain PBR texture!
             <>
               <mesh receiveShadow castShadow>
                 <boxGeometry args={p.size} />
-                <meshStandardMaterial color="#efe6d4" roughness={0.85} />
+                <meshStandardMaterial map={origamiTex.map} bumpMap={origamiTex.bumpMap} bumpScale={0.04} roughness={0.86} />
               </mesh>
               <mesh position={[0, p.size[1] * 0.5 + 0.03, 0]}>
                 <boxGeometry args={[p.size[0], 0.08, p.size[2]]} />
@@ -234,9 +324,11 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
               <mesh receiveShadow castShadow>
                 <boxGeometry args={p.size} />
                 <meshStandardMaterial
-                  color={reality === 'SYNC' ? '#1e353d' : reality === 'SCIFI' ? '#1c334d' : '#2d4b3f'}
-                  roughness={reality === 'SCIFI' ? 0.38 : 0.82}
-                  metalness={reality === 'SCIFI' ? 0.55 : 0.12}
+                  map={reality === 'FANTASY' ? fantasyStoneTex.map : scifiMetalTex.map}
+                  bumpMap={reality === 'FANTASY' ? fantasyStoneTex.bumpMap : scifiMetalTex.bumpMap}
+                  bumpScale={reality === 'FANTASY' ? 0.09 : 0.05}
+                  roughness={reality === 'SCIFI' ? 0.3 : 0.86}
+                  metalness={reality === 'SCIFI' ? 0.65 : 0.1}
                 />
               </mesh>
               <mesh position={[0, p.size[1] * 0.5 + 0.02, 0]}>
@@ -290,6 +382,23 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
       )}
 
       <CollectiblesLayer />
+
+      {/* Ground Contact Shadow Disc */}
+      <mesh ref={shadowDiscRef} visible={false} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5}>
+        <circleGeometry args={[0.88, 24]} />
+        <meshBasicMaterial color="#010306" transparent opacity={0.78} depthWrite={false} />
+      </mesh>
+
+      {/* Landing Impact Water / Petal Ripple */}
+      <mesh ref={landRippleRef} visible={false} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.6, 0.95, 24]} />
+        <meshBasicMaterial
+          color={reality === 'FANTASY' ? '#34d399' : '#67e8f9'}
+          transparent
+          opacity={0.55}
+          depthWrite={false}
+        />
+      </mesh>
 
       {/* Grapple / Vine Tether */}
       <mesh ref={grappleLineRef} visible={false}>
