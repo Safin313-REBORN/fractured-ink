@@ -588,7 +588,7 @@ const SharedPlatformMesh: React.FC<{
             <meshStandardMaterial
               color={reality === 'SYNC' ? '#f5b942' : reality === 'SCIFI' ? '#22d3ee' : '#15805b'}
               emissive={reality === 'SYNC' ? '#22d3ee' : reality === 'SCIFI' ? '#0891b2' : '#059669'}
-              emissiveIntensity={reality === 'SYNC' ? 1.1 : 0.72}
+              emissiveIntensity={reality === 'SYNC' ? 0.95 : reality === 'SCIFI' ? 0.52 : 0.25}
             />
           </mesh>
           <mesh position={[0, p.size[1] * 0.5 + 0.02, -p.size[2] * 0.48]}>
@@ -596,7 +596,7 @@ const SharedPlatformMesh: React.FC<{
             <meshStandardMaterial
               color={reality === 'SYNC' ? '#f5b942' : reality === 'SCIFI' ? '#22d3ee' : '#15805b'}
               emissive={reality === 'SYNC' ? '#22d3ee' : reality === 'SCIFI' ? '#0891b2' : '#059669'}
-              emissiveIntensity={reality === 'SYNC' ? 1.1 : 0.72}
+              emissiveIntensity={reality === 'SYNC' ? 0.95 : reality === 'SCIFI' ? 0.52 : 0.25}
             />
           </mesh>
         </>

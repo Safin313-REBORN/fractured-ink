@@ -19,6 +19,8 @@ import { TitleScreen } from './ui/TitleScreen';
 import { TutorialHUD } from './ui/TutorialHUD';
 import { CinematicLightingRig } from './worlds/CinematicLightingRig';
 import { DualLayerSync } from './worlds/DualLayerSync';
+import { DuskLanterns } from './worlds/DuskLanterns';
+import { DuskSkySystem } from './worlds/DuskSkySystem';
 import { FantasyWorld } from './worlds/FantasyWorld';
 import { SciFiWorld } from './worlds/SciFiWorld';
 import { TutorialPrompts3D } from './worlds/TutorialPrompts3D';
@@ -39,17 +41,19 @@ const SceneContent: React.FC = () => {
   return (
     <>
       {shadows && highQuality && <SoftShadows size={18} samples={16} focus={0.6} />}
+      <DuskSkySystem />
       <CinematicLightingRig />
       <DualLayerSync platforms={platforms} />
       <SciFiWorld key={`scifi-${runId}`} platforms={platforms} />
       <FantasyWorld key={`fan-${runId}`} platforms={platforms} />
+      <DuskLanterns key={`lanterns-${runId}`} platforms={platforms} />
       <RayanController />
       <MayaController />
       <BossController key={`boss-${runId}`} />
       <TutorialPrompts3D />
       {highQuality && (
         <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur luminanceThreshold={1.12} intensity={0.52} radius={0.6} />
+          <Bloom mipmapBlur luminanceThreshold={1.05} intensity={0.45} radius={0.58} />
         </EffectComposer>
       )}
     </>
@@ -130,7 +134,7 @@ export const App: React.FC = () => {
           gl={{
             antialias: true,
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.08,
+            toneMappingExposure: 1.05,
           }}
           camera={{ fov: 50, near: 0.1, far: 360, position: [2, 5.2, 13.0] }}
         >

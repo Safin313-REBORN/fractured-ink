@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Cloud, Clouds, Stars, useAnimations, useGLTF, useTexture } from '@react-three/drei';
+import { useAnimations, useGLTF, useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -11,31 +11,6 @@ import {
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { PlatformBox, physicsState } from '../core/PhysicsState';
 import { CLOUD_TEXTURE_URL, usePBRMaterialSet } from './PBRTextureLoader';
-
-const SCIFI_SKY_VERT = `
-  varying vec3 vWorldDir;
-  void main() {
-    vec4 wp = modelMatrix * vec4(position, 1.0);
-    vWorldDir = normalize(position);
-    gl_Position = projectionMatrix * viewMatrix * wp;
-  }
-`;
-
-const SCIFI_SKY_FRAG = `
-  varying vec3 vWorldDir;
-  void main() {
-    float h = clamp(vWorldDir.y, -0.2, 1.0);
-    vec3 zenith = vec3(0.01, 0.022, 0.055);
-    vec3 mid = vec3(0.02, 0.055, 0.11);
-    vec3 horizonGlow = vec3(0.028, 0.115, 0.185);
-    vec3 col = mix(horizonGlow, mid, smoothstep(-0.04, 0.28, h));
-    col = mix(col, zenith, smoothstep(0.24, 0.9, h));
-    // Subtle stratified night cloud bands catching distant city cyan light
-    float band = sin(vWorldDir.x * 11.0 + vWorldDir.z * 7.0) * sin(h * 26.0);
-    col += vec3(0.02, 0.06, 0.08) * smoothstep(0.35, 0.9, band) * smoothstep(0.02, 0.3, h) * (1.0 - smoothstep(0.45, 0.9, h));
-    gl_FragColor = vec4(col, 1.0);
-  }
-`;
 
 function makeHoloBillboardTexture(title: string, subtitle: string, accent: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -59,39 +34,6 @@ function makeHoloBillboardTexture(title: string, subtitle: string, accent: strin
   tex.needsUpdate = true;
   return tex;
 }
-
-/**
- * Cyberpunk Night Sky Dome, Stars, Luminous Moon, Inclined Orbital Ring & Drifting Clouds
- */
-const SciFiNightSky: React.FC = () => {
-  return (
-    <group>
-      <mesh>
-        <sphereGeometry args={[155, 32, 20]} />
-        <shaderMaterial
-          vertexShader={SCIFI_SKY_VERT}
-          fragmentShader={SCIFI_SKY_FRAG}
-          side={THREE.BackSide}
-          depthWrite={false}
-        />
-      </mesh>
-      <Stars radius={115} depth={45} count={1400} factor={3.2} saturation={0.25} fade speed={0.4} />
-      {/* Luminous Moon + Aether Orbital Ring silhouette */}
-      <mesh position={[34, 42, -92]}>
-        <sphereGeometry args={[6.2, 24, 24]} />
-        <meshBasicMaterial color="#dbeafe" />
-      </mesh>
-      <mesh position={[34, 42, -92]} rotation={[1.22, 0.35, -0.25]}>
-        <torusGeometry args={[14.5, 0.42, 8, 64]} />
-        <meshStandardMaterial color="#38bdf8" emissive="#22d3ee" emissiveIntensity={1.6} toneMapped={false} />
-      </mesh>
-      <Clouds texture={CLOUD_TEXTURE_URL} material={THREE.MeshBasicMaterial}>
-        <Cloud position={[-18, 28, -58]} speed={0.1} opacity={0.22} segments={8} bounds={[18, 4, 8]} volume={8} color="#1e3a5f" />
-        <Cloud position={[36, 32, -62]} speed={0.12} opacity={0.2} segments={8} bounds={[22, 4, 8]} volume={9} color="#164e63" />
-      </Clouds>
-    </group>
-  );
-};
 
 /** Distant carbon-fiber cyberpunk skyline silhouettes & glowing holographic billboards */
 const SciFiSkylineAndBillboards: React.FC = () => {
@@ -465,24 +407,15 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
 
   return (
     <group>
-      {/* Cyberpunk night sky dome, stars, moon, orbital ring, clouds & 2048px shadows */}
-      {isActive && (
-        <>
-          <color attach="background" args={['#060e1d']} />
-          <fog attach="fog" args={['#060e1d', 20, 74]} />
-          <SciFiNightSky />
-        </>
-      )}
-
       {/* Real-scale skyline, holo-billboards, wet asphalt PBR, steam vents & rain */}
       <group visible={isActive}>
         <SciFiArchitecturalBackdrop />
         <SciFiSkylineAndBillboards />
         <SciFiGroundDetails platforms={platforms} />
 
-        {/* Deep wet asphalt street deck with 4-map PBR (anisotropy=16, puddle roughness contrast!) */}
+        {/* Vast wet asphalt street deck with 4-map PBR (dissolves cleanly into dusk fogExp2!) */}
         <mesh position={[22, -6.8, -8]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[240, 180]} />
+          <planeGeometry args={[520, 520]} />
           <meshStandardMaterial
             map={asphaltTex.map}
             normalMap={asphaltTex.normalMap}
@@ -493,7 +426,7 @@ export const SciFiWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms }
             metalness={0.35}
           />
         </mesh>
-        <gridHelper args={[140, 56, '#0891b2', '#0c2338']} position={[22, -6.72, -8]} />
+        <gridHelper args={[96, 40, '#0891b2', '#0c2338']} position={[22, -6.72, -8]} />
 
         <points ref={rainRef} geometry={rainGeo}>
           <pointsMaterial color="#67e8f9" size={0.09} transparent opacity={0.45} />

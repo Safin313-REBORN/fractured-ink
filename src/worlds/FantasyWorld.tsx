@@ -1,5 +1,5 @@
 import React, { useMemo, useRef } from 'react';
-import { Cloud, Clouds, Sky, useGLTF, useTexture } from '@react-three/drei';
+import { useGLTF, useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -481,7 +481,7 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
 
   // Displaced rolling valley terrain mesh
   const terrainGeo = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(240, 200, 64, 64);
+    const geo = new THREE.PlaneGeometry(460, 420, 72, 72);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
@@ -505,15 +505,7 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
     []
   );
 
-  const lanterns = useMemo(
-    () =>
-      Array.from({ length: 14 }).map((_, i) => ({
-        x: -4 + i * 4.5,
-        y: 3.4 + ((i * 3.1) % 6.0),
-        z: -6.2 - (i % 3) * 3.6,
-      })),
-    []
-  );
+  // Ember particles follow below
 
   const emberRef = useRef<THREE.Points>(null);
   const emberGeo = useMemo(() => {
@@ -546,47 +538,12 @@ export const FantasyWorld: React.FC<{ platforms: PlatformBox[] }> = ({ platforms
 
   return (
     <group>
-      {/* Golden-hour mystical atmospheric sky, clouds & crisp 2048px shadows */}
-      {isActive && reality === 'FANTASY' && (
-        <>
-          <color attach="background" args={['#102e28']} />
-          <fog attach="fog" args={['#102e28', 24, 96]} />
-          <Sky
-            sunPosition={[48, 11, -62]}
-            turbidity={7.2}
-            rayleigh={2.4}
-            mieCoefficient={0.009}
-            mieDirectionalG={0.86}
-            distance={320}
-          />
-          <Clouds texture={CLOUD_TEXTURE_URL} material={THREE.MeshBasicMaterial}>
-            <Cloud position={[-10, 17, -38]} speed={0.14} opacity={0.62} segments={10} bounds={[16, 3.6, 8]} volume={8} color="#fde6c4" />
-            <Cloud position={[26, 20, -44]} speed={0.12} opacity={0.58} segments={10} bounds={[20, 4, 9]} volume={9} color="#fbd5a8" />
-            <Cloud position={[54, 16, -34]} speed={0.16} opacity={0.55} segments={8} bounds={[14, 3.2, 7]} volume={7} color="#d1fae5" />
-          </Clouds>
-        </>
-      )}
-
       {/* Living nature, ancient shrine ruins, displaced PBR terrain & InstancedMesh ground scatter */}
       <group visible={isActive}>
         <FantasyShrineRuins />
 
         {trees.map((t, i) => (
           <OrganicTree key={i} position={[t.x, t.y, t.z]} height={t.h} seed={t.seed} />
-        ))}
-
-        {/* Framed floating golden sky lanterns */}
-        {lanterns.map((l, i) => (
-          <group key={i} position={[l.x, l.y, l.z]}>
-            <mesh>
-              <octahedronGeometry args={[0.26, 0]} />
-              <meshStandardMaterial color="#fef3c7" emissive="#f5b942" emissiveIntensity={3.2} toneMapped={false} />
-            </mesh>
-            <mesh position={[0, 0.24, 0]}>
-              <cylinderGeometry args={[0.08, 0.14, 0.08, 6]} />
-              <meshStandardMaterial color="#422006" metalness={0.6} roughness={0.45} />
-            </mesh>
-          </group>
         ))}
 
         {/* Soft dappled sunlight shafts */}

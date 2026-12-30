@@ -12,24 +12,23 @@ useEnvironment.preload({ files: ENV_FOREST_URL });
 useEnvironment.preload({ files: ENV_NIGHT_URL });
 
 // Pre-allocated target colors & vectors (ZERO per-frame allocations)
-const _fanSky = new THREE.Color('#b8dcff');
-const _fanGround = new THREE.Color('#3d5c3a');
-const _fanSun = new THREE.Color('#ffe6b8');
-// Lower golden-hour sun angle for long, dramatic, attractive PCSS soft shadows!
-const _fanOffset = new THREE.Vector3(22, 13, 14);
+const _fanSky = new THREE.Color('#4c6399');
+const _fanGround = new THREE.Color('#2d221c');
+const _fanSun = new THREE.Color('#ff9e64');
+// Low-angle dying sun casting long, soft golden-dusk shadows!
+const _fanOffset = new THREE.Vector3(26, 11, 14);
 
-const _sciSky = new THREE.Color('#2b4c7e');
-const _sciGround = new THREE.Color('#121826');
-const _sciSun = new THREE.Color('#8ab4f8');
-// Angled cool moonlight for distinct elongated night PCSS shadows!
-const _sciOffset = new THREE.Vector3(-20, 14, 15);
+const _sciSky = new THREE.Color('#3a528a');
+const _sciGround = new THREE.Color('#1d1924');
+const _sciSun = new THREE.Color('#d4a5a0');
+const _sciOffset = new THREE.Vector3(-24, 12, 15);
 
-const _syncSky = new THREE.Color('#78c0f0');
-const _syncGround = new THREE.Color('#283b34');
-const _syncSun = new THREE.Color('#d8ecff');
-const _syncOffset = new THREE.Vector3(16, 14, 14);
+const _syncSky = new THREE.Color('#4c68a0');
+const _syncGround = new THREE.Color('#26201f');
+const _syncSun = new THREE.Color('#f0b284');
+const _syncOffset = new THREE.Vector3(20, 11.5, 14);
 
-const _curOffset = new THREE.Vector3(-20, 14, 15);
+const _curOffset = new THREE.Vector3(-24, 12, 15);
 
 /**
  * Unified AAA Sky Light, Texel-Snapped Player-Following Key Soft Shadows,
@@ -76,16 +75,16 @@ export const CinematicLightingRig: React.FC = () => {
     const isFan = curReality === 'FANTASY';
     const isSync = curReality === 'SYNC';
 
-    // 1. Balanced HDRI environmentIntensity so directional PCSS shadows remain rich & readable
-    const targetEnvInt = isFan ? 0.52 : isSync ? 0.48 : 0.42;
+    // 1. Restrained HDRI IBL so warm amber lantern pools contrast cool twilight shadows!
+    const targetEnvInt = isFan ? 0.38 : isSync ? 0.36 : 0.34;
     envIntRef.current += (targetEnvInt - envIntRef.current) * k;
     scene.environmentIntensity = envIntRef.current;
 
-    // 2. Smoothly cross-lerp Hemisphere Sky Light & Ground Bounce
+    // 2. Smoothly cross-lerp Twilight Hemisphere Sky Light & Ground Bounce
     if (hemiRef.current) {
       hemiRef.current.color.lerp(isFan ? _fanSky : isSync ? _syncSky : _sciSky, k);
       hemiRef.current.groundColor.lerp(isFan ? _fanGround : isSync ? _syncGround : _sciGround, k);
-      const tHemiInt = isFan ? 0.62 : isSync ? 0.58 : 0.48;
+      const tHemiInt = isFan ? 0.55 : isSync ? 0.55 : 0.50;
       hemiRef.current.intensity += (tHemiInt - hemiRef.current.intensity) * k;
     }
 
@@ -106,7 +105,7 @@ export const CinematicLightingRig: React.FC = () => {
     if (keyLightRef.current) {
       keyLightRef.current.position.set(sx + _curOffset.x, sy + _curOffset.y, sz + _curOffset.z);
       keyLightRef.current.color.lerp(isFan ? _fanSun : isSync ? _syncSun : _sciSun, k);
-      const tKeyInt = isFan ? 2.85 : isSync ? 2.4 : 2.15;
+      const tKeyInt = isFan ? 1.15 : isSync ? 1.12 : 1.1;
       keyLightRef.current.intensity += (tKeyInt - keyLightRef.current.intensity) * k;
     }
 
@@ -136,18 +135,18 @@ export const CinematicLightingRig: React.FC = () => {
 
   return (
     <group>
-      {/* Natural Sky Light & Ground Bounce (prevents pitch-black shadows) */}
-      <hemisphereLight ref={hemiRef} args={['#2b4c7e', '#121826', 0.65]} />
+      {/* Natural Twilight Sky Light & Warm Earthy Ground Bounce */}
+      <hemisphereLight ref={hemiRef} args={['#3a528a', '#1d1924', 0.5]} />
 
       {/* Subtle Ambient Base Floor */}
-      <ambientLight intensity={0.06} color="#cbd5e1" />
+      <ambientLight intensity={0.05} color="#cbd5e1" />
 
-      {/* Primary Player-Following Key Light with 2048px Tight Frustum Soft Shadows */}
+      {/* Primary Player-Following Dying-Sun Light with 2048px Tight Frustum Soft Shadows */}
       <directionalLight
         ref={keyLightRef}
-        position={[-20, 14, 15]}
-        intensity={2.15}
-        color="#8ab4f8"
+        position={[-24, 12, 15]}
+        intensity={1.1}
+        color="#d4a5a0"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
