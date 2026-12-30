@@ -12,9 +12,11 @@ import { DualHUD } from './ui/DualHUD';
 import { LoreCodex } from './ui/LoreCodex';
 import { SettingsModal } from './ui/SettingsModal';
 import { TitleScreen } from './ui/TitleScreen';
+import { TutorialHUD } from './ui/TutorialHUD';
 import { DualLayerSync } from './worlds/DualLayerSync';
 import { FantasyWorld } from './worlds/FantasyWorld';
 import { SciFiWorld } from './worlds/SciFiWorld';
+import { TutorialPrompts3D } from './worlds/TutorialPrompts3D';
 
 /**
  * Isolated 3D Scene subtree — ONLY subscribes to `runId` so 18Hz HUD updates
@@ -35,6 +37,7 @@ const SceneContent: React.FC = () => {
       <RayanController />
       <MayaController />
       <BossController key={`boss-${runId}`} />
+      <TutorialPrompts3D />
     </>
   );
 };
@@ -75,6 +78,7 @@ export const App: React.FC = () => {
       {screen === 'play' && (
         <>
           <DualHUD />
+          <TutorialHUD />
           <DialogueBox />
           <LoreCodex />
         </>

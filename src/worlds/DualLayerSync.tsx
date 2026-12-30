@@ -68,8 +68,12 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
     const dt = Math.min(0.05, rawDt);
     const store = usePhaseShiftStore.getState();
 
+    let lookOffX = 0;
+    let lookOffY = 0;
     if (!store.codexOpen && !store.settingsOpen && !store.helpOpen && !store.paused && !store.chapterCleared && !store.failed) {
       const input = InputController.sample();
+      lookOffX = input.lookOffsetX ?? 0;
+      lookOffY = input.lookOffsetY ?? 0;
       stepPlayerPhysics(dt, input, store.reality, {
         onToast: (msg) => store.showToast(msg),
         onCollectPage: (id, title) => store.collectPage(id, title),
@@ -78,6 +82,10 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
         onPlayerDied: () => store.setFailed(true),
         onSyncEnded: () => store.endSyncMode(),
         isDialogueActive: Boolean(store.activeDialogue),
+        chapter: store.chapter,
+        skipTutorial: store.settings.skipTutorial,
+        onTutorialStep: (stepId) => store.completeTutorialStep(stepId),
+        onTutorialSlowMo: (active) => store.setTutorialSlowMo(active),
       });
     }
 
@@ -86,13 +94,13 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
     const shakeX = shakeScale > 0 ? (Math.random() - 0.5) * shakeScale : 0;
     const shakeY = shakeScale > 0 ? (Math.random() - 0.5) * shakeScale : 0;
 
-    // Frame boss arenas centered nicely, normal stages with forward lookahead
+    // Frame boss arenas centered nicely, normal stages with forward lookahead + gentle mouse look
     const lookX = s.boss ? s.pos.x * 0.55 + s.boss.pos[0] * 0.45 : s.pos.x + 2.2;
     const camZ = s.boss ? 19.5 : 14.5 + s.pos.z * 0.4;
 
     _camTarget.set(
-      lookX + (s.boss ? 0 : s.vel.x * 0.12) + shakeX,
-      Math.max(3.2, s.pos.y + 4.4) + shakeY,
+      lookX + lookOffX + (s.boss ? 0 : s.vel.x * 0.12) + shakeX,
+      Math.max(3.2, s.pos.y + 4.4 - lookOffY) + shakeY,
       camZ
     );
     camera.position.lerp(_camTarget, Math.min(1, dt * 6.0));

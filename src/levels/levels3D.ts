@@ -69,6 +69,8 @@ export const LEVELS_3D: Record<PlayableChapterId, LevelSetup3D> = {
     spawn: [0, 1.8, 0],
     platforms: [
       { id: 'c4-start', pos: [2.5, 0, 0], size: [10.0, 1.2, 6.8], layer: 'shared', kind: 'solid' },
+      // Safe tutorial respawn ledge right before the updraft / mid-air Phase-Shift gap!
+      { id: 'c4-midair-cp', pos: [8.0, 0.2, 0], size: [5.2, 1.2, 6.2], layer: 'shared', kind: 'solid' },
       { id: 'c4-br1', pos: [5.2, 1.15, 0], size: [2.2, 1.1, 6.0], layer: 'fantasy-only', kind: 'bramble' },
       { id: 'c4-up1', pos: [10.8, 3.2, 0], size: [3.2, 7.6, 4.4], layer: 'fantasy-only', kind: 'updraft' },
       { id: 'c4-f1', pos: [15.4, 2.2, 0], size: [5.0, 0.85, 4.2], layer: 'fantasy-only', kind: 'solid' },

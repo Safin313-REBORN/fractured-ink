@@ -157,6 +157,29 @@ export const SettingsModal: React.FC = () => {
             {settings.screenShake ? 'ON' : 'OFF'}
           </button>
         </div>
+
+        {/* Skip Tutorial Toggle */}
+        <div style={rowStyle}>
+          <div>
+            <div style={{ fontSize: '0.84rem', fontWeight: 600 }}>Skip Tutorial (Ch 1–4)</div>
+            <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: '#94a3b8' }}>Hide floating key prompts &amp; checklists</div>
+          </div>
+          <button
+            onClick={() => updateSettings({ skipTutorial: !settings.skipTutorial })}
+            className="font-mono-tech"
+            style={{
+              cursor: 'pointer',
+              padding: '6px 12px',
+              borderRadius: '4px',
+              border: `1px solid ${settings.skipTutorial ? '#f5b942' : '#22d3ee'}`,
+              background: settings.skipTutorial ? 'rgba(245,185,66,0.2)' : 'rgba(34,211,238,0.18)',
+              color: settings.skipTutorial ? '#fde68a' : '#e0f9ff',
+              fontSize: '0.68rem',
+            }}
+          >
+            {settings.skipTutorial ? 'SKIPPED' : 'ACTIVE'}
+          </button>
+        </div>
       </div>
     </div>
   );

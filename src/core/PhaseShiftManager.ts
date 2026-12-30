@@ -29,6 +29,7 @@ export interface GameSettings {
   shadows: boolean;
   highQuality: boolean;
   screenShake: boolean;
+  skipTutorial: boolean;
 }
 
 export interface BossHUD {
@@ -48,6 +49,25 @@ export interface SavedProgress {
 }
 
 const PROGRESS_KEY = 'fractured-ink-3d-progress-v1';
+const SETTINGS_KEY = 'fractured-ink-3d-settings-v1';
+
+function loadSettings(): GameSettings {
+  const defaults: GameSettings = {
+    volume: 0.4,
+    muted: false,
+    shadows: true,
+    highQuality: true,
+    screenShake: true,
+    skipTutorial: false,
+  };
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    if (raw) return { ...defaults, ...JSON.parse(raw) };
+  } catch {
+    // ignore storage errors
+  }
+  return defaults;
+}
 
 function loadSavedProgress(): SavedProgress {
   try {
@@ -114,6 +134,10 @@ interface PhaseShiftStore {
   progress: SavedProgress;
   lastRank: 'S' | 'A' | 'B' | 'C';
 
+  // Tutorial state (Chapters 1–4)
+  tutorialCompleted: Record<string, boolean>;
+  tutorialSlowMoActive: boolean;
+
   // UI & settings state
   settings: GameSettings;
   activeDialogue: {
@@ -155,6 +179,9 @@ interface PhaseShiftStore {
   setPaused: (p: boolean) => void;
   setFailed: (f: boolean) => void;
   updateSettings: (patch: Partial<GameSettings>) => void;
+  completeTutorialStep: (stepId: string) => void;
+  setTutorialSlowMo: (active: boolean) => void;
+  toggleSkipTutorial: () => void;
   completeChapter: () => void;
 }
 
@@ -203,13 +230,9 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
   progress: loadSavedProgress(),
   lastRank: 'A',
 
-  settings: {
-    volume: 0.4,
-    muted: false,
-    shadows: true,
-    highQuality: true,
-    screenShake: true,
-  },
+  settings: loadSettings(),
+  tutorialCompleted: {},
+  tutorialSlowMoActive: false,
   activeDialogue: null,
   firedDialogues: {},
   toast: null,
@@ -265,10 +288,27 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
     audioEngine.setReality(next);
     audioEngine.sfxShift(next);
 
+    // Mark tutorial Phase-Shift steps cleanly!
+    const nextTut = { ...state.tutorialCompleted };
+    let nextSlowMo = state.tutorialSlowMoActive;
+    if (state.chapter === 2) {
+      if (!nextTut['c2_first_shift']) {
+        nextTut['c2_first_shift'] = true;
+        nextSlowMo = false;
+        physicsState.tutorialSlowMoTimer = 0;
+      } else if (!nextTut['c2_dual_explain']) {
+        nextTut['c2_dual_explain'] = true;
+      }
+    } else if (state.chapter === 4 && !physicsState.grounded) {
+      nextTut['c4_midair'] = true;
+    }
+
     set({
       reality: next,
       shiftCount: state.shiftCount + 1,
       progress: nextProg,
+      tutorialCompleted: nextTut,
+      tutorialSlowMoActive: nextSlowMo,
       shiftPulse: { id: pulseSeq, to: next, origin, timestamp: performance.now() },
       parryActive: false,
       wolfActive: false,
@@ -343,6 +383,8 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
       velZ: 0,
       speed: 0,
       grounded: false,
+      tutorialCompleted: {},
+      tutorialSlowMoActive: false,
       activeDialogue: null,
       firedDialogues: {},
       paused: false,
@@ -406,8 +448,35 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
       const next = { ...s.settings, ...patch };
       audioEngine.setVolume(next.volume);
       audioEngine.setMuted(next.muted);
-      return { settings: next };
+      try {
+        window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return {
+        settings: next,
+        ...(next.skipTutorial ? { tutorialSlowMoActive: false } : {}),
+      };
     });
+  },
+
+  completeTutorialStep: (stepId) => {
+    const s = get();
+    if (s.tutorialCompleted[stepId]) return;
+    set({ tutorialCompleted: { ...s.tutorialCompleted, [stepId]: true } });
+  },
+
+  setTutorialSlowMo: (active) => {
+    if (get().tutorialSlowMoActive !== active) {
+      set({ tutorialSlowMoActive: active });
+    }
+  },
+
+  toggleSkipTutorial: () => {
+    const nextSkip = !get().settings.skipTutorial;
+    if (nextSkip) physicsState.tutorialSlowMoTimer = 0;
+    get().updateSettings({ skipTutorial: nextSkip });
+    get().showToast(nextSkip ? 'TUTORIAL HIDDEN' : 'TUTORIAL ENABLED');
   },
 
   completeChapter: () => {

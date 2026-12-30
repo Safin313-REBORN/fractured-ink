@@ -97,6 +97,11 @@ export interface InputSnapshot {
   moveZ: number;
   jumpPressed: boolean;
   jumpHeld: boolean;
+  sprintHeld?: boolean;
+  sprintPressed?: boolean;
+  cameraLooked?: boolean;
+  lookOffsetX?: number;
+  lookOffsetY?: number;
   attackPressed: boolean;
   secondaryPressed: boolean;
   interactPressed: boolean;
@@ -157,6 +162,9 @@ export const physicsState = {
   // Visual flags
   isMovingTrain: false,
   isForge: false,
+  chapterId: 1,
+  tutorialSlowMoTimer: 0,
+  tutorialSlowMoFired: false,
   time: 0,
   elapsedSec: 0,
   cameraShake: 0,
@@ -226,6 +234,8 @@ export function registerLevel3D(setup: LevelSetup3D): void {
   physicsState.syncTimeLeft = 0;
   physicsState.isMovingTrain = Boolean(setup.isMovingTrain);
   physicsState.isForge = Boolean(setup.isForge);
+  physicsState.tutorialSlowMoTimer = 0;
+  physicsState.tutorialSlowMoFired = false;
 
   physicsState.elapsedSec = 0;
   physicsState.cameraShake = 0;
@@ -334,6 +344,10 @@ export interface PhysicsCallbacks {
   onPlayerDied: () => void;
   onSyncEnded: () => void;
   isDialogueActive?: boolean;
+  chapter?: number;
+  skipTutorial?: boolean;
+  onTutorialStep?: (stepId: string) => void;
+  onTutorialSlowMo?: (active: boolean) => void;
 }
 
 export function getBossHud(): BossHUD | null {
@@ -366,7 +380,15 @@ export function stepPlayerPhysics(
   const isSci = reality === 'SCIFI';
   const isFan = reality === 'FANTASY';
   const isSync = reality === 'SYNC';
-  const worldScale = s.overclockTimer > 0 ? 0.3 : 1.0;
+
+  // Auto-expiring slow-mo highlight for Ch 2 first Phase-Shift gap (never soft-locks!)
+  if (s.tutorialSlowMoTimer > 0) {
+    s.tutorialSlowMoTimer = Math.max(0, s.tutorialSlowMoTimer - dt);
+    if (s.tutorialSlowMoTimer <= 0 && cb.onTutorialSlowMo) {
+      cb.onTutorialSlowMo(false);
+    }
+  }
+  const worldScale = s.tutorialSlowMoTimer > 0 ? 0.22 : s.overclockTimer > 0 ? 0.3 : 1.0;
   const wdt = dt * worldScale;
 
   audioEngine.setOverclock(s.overclockTimer > 0);
@@ -417,6 +439,7 @@ export function stepPlayerPhysics(
     s.vel.y = s.gravityInverted ? 7.5 : -6.0;
     cb.onToast(s.gravityInverted ? 'GRAVITY BOOTS INVERTED' : 'GRAVITY NORMALIZED');
     audioEngine.sfxShift('SCIFI');
+    if (cb.chapter === 3) cb.onTutorialStep?.('c3_gravity');
   }
 
   // Grapple / Vine zip / Ink Bloom [E]
@@ -439,6 +462,8 @@ export function stepPlayerPhysics(
     s.slashTimer = 0.24;
     s.slashCooldown = isSync ? 0.17 : 0.22;
     audioEngine.sfxAttack(isSci || isSync);
+    if (cb.chapter === 3) cb.onTutorialStep?.('c3_katana');
+    if (cb.chapter === 4) cb.onTutorialStep?.('c4_staff');
 
     const dirX = Math.sin(s.facingYaw);
     const dirZ = Math.cos(s.facingYaw);
@@ -518,6 +543,7 @@ export function stepPlayerPhysics(
         s.parryCooldown = 0.5;
         audioEngine.sfxParry();
         cb.onToast('PLASMA PARRY ACTIVE');
+        if (cb.chapter === 3) cb.onTutorialStep?.('c3_parry');
       }
     } else if (s.wolfCooldown <= 0) {
       s.wolfTimer = 0.28;
@@ -527,6 +553,7 @@ export function stepPlayerPhysics(
       s.vel.z = Math.cos(s.facingYaw) * 19;
       audioEngine.sfxJump(true);
       cb.onToast('ETHEREAL WOLF DASH!');
+      if (cb.chapter === 4) cb.onTutorialStep?.('c4_wolf');
     }
   }
 
@@ -536,22 +563,34 @@ export function stepPlayerPhysics(
       s.overclock -= 40;
       s.overclockTimer = 3.0;
       cb.onToast('OVERCLOCK ENGAGED — 30% TIME DILATION');
+      if (cb.chapter === 3) cb.onTutorialStep?.('c3_overclock');
     } else if ((isFan || isSync) && s.spiritEnergy >= 35 && s.shieldCooldown <= 0) {
       s.spiritEnergy -= 35;
       s.shieldActive = true;
       s.shieldCooldown = 1.4;
       audioEngine.sfxBloom();
       cb.onToast('SPIRIT SHIELD CONJURED');
+      if (cb.chapter === 4) cb.onTutorialStep?.('c4_shield');
     }
   }
 
-  // Movement
+  // Movement + Sprint/Slide boost on Shift
   const moveLen = Math.hypot(input.moveX, input.moveZ);
   const nx = moveLen > 0 ? input.moveX / moveLen : 0;
   const nz = moveLen > 0 ? input.moveZ / moveLen : 0;
-  if (moveLen > 0.05) s.facingYaw = Math.atan2(nx, nz);
+  if (moveLen > 0.05) {
+    s.facingYaw = Math.atan2(nx, nz);
+    if (cb.chapter === 1) cb.onTutorialStep?.('c1_move');
+  }
+  if (input.sprintPressed || input.sprintHeld) {
+    if (cb.chapter === 1) cb.onTutorialStep?.('c1_sprint');
+  }
+  if (input.cameraLooked && cb.chapter === 1) {
+    cb.onTutorialStep?.('c1_camera');
+  }
 
-  const maxSpeed = isSync ? 11.2 : isSci ? 9.8 : 9.2;
+  const sprintBoost = input.sprintHeld ? 1.38 : 1.0;
+  const maxSpeed = (isSync ? 11.2 : isSci ? 9.8 : 9.2) * sprintBoost;
   const accel = s.grounded ? 52 : 28;
 
   if (s.grappleActive && s.grappleTarget) {
@@ -601,11 +640,13 @@ export function stepPlayerPhysics(
       s.jumpBuffer = 0;
       s.jumpsLeft = 1;
       audioEngine.sfxJump(false);
+      if (cb.chapter === 1) cb.onTutorialStep?.('c1_jump');
     } else if (s.jumpsLeft > 0) {
       s.vel.y = isFan || isSync ? 11.8 : 10.8;
       s.jumpsLeft--;
       s.jumpBuffer = 0;
       audioEngine.sfxJump(true);
+      if (cb.chapter === 1) cb.onTutorialStep?.('c1_jump');
     }
   }
 
@@ -725,6 +766,14 @@ export function stepPlayerPhysics(
   // Dialogue triggers
   for (const dz of s.dialogueZones) {
     if (s.pos.x >= dz.minX) cb.onDialogueZone(dz.id, dz.lines);
+  }
+
+  // Chapter 2 Tutorial: Slow-motion highlight approaching first reality gap
+  if (cb.chapter === 2 && !cb.skipTutorial && !s.tutorialSlowMoFired && s.pos.x >= 4.0) {
+    s.tutorialSlowMoFired = true;
+    s.tutorialSlowMoTimer = 3.5;
+    cb.onTutorialStep?.('c2_approach');
+    cb.onTutorialSlowMo?.(true);
   }
 
   // Out-of-bounds rescue

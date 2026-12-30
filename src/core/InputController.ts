@@ -7,6 +7,9 @@ class InputControllerClass {
   private queued = new Set<string>();
   private initialized = false;
   private lastGamepadR1 = false;
+  private lookMoved = false;
+  private lookOffsetX = 0;
+  private lookOffsetY = 0;
 
   public init(): void {
     if (this.initialized) return;
@@ -14,6 +17,7 @@ class InputControllerClass {
     window.addEventListener('keydown', this.handleKeyDown, { passive: false });
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('mousedown', this.handleMouseDown);
+    window.addEventListener('mousemove', this.handleMouseMove);
     window.addEventListener('contextmenu', this.handleContextMenu);
   }
 
@@ -23,6 +27,7 @@ class InputControllerClass {
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('mousedown', this.handleMouseDown);
+    window.removeEventListener('mousemove', this.handleMouseMove);
     window.removeEventListener('contextmenu', this.handleContextMenu);
   }
 
@@ -103,6 +108,15 @@ class InputControllerClass {
     if (e.button === 2) this.queued.add('KeyK');
   };
 
+  private handleMouseMove = (e: MouseEvent): void => {
+    if (usePhaseShiftStore.getState().screen !== 'play') return;
+    if (Math.abs(e.movementX) > 2 || Math.abs(e.movementY) > 2) {
+      this.lookMoved = true;
+    }
+    this.lookOffsetX = ((e.clientX / Math.max(1, window.innerWidth)) - 0.5) * 1.4;
+    this.lookOffsetY = ((e.clientY / Math.max(1, window.innerHeight)) - 0.5) * 0.6;
+  };
+
   private handleContextMenu = (e: MouseEvent): void => {
     e.preventDefault();
   };
@@ -135,11 +149,21 @@ class InputControllerClass {
     const down = this.held.has('KeyS') || this.held.has('ArrowDown') ? 1 : 0;
     const up = this.held.has('KeyW') || this.held.has('ArrowUp') ? 1 : 0;
 
+    const sprintHeld = this.held.has('ShiftLeft') || this.held.has('ShiftRight');
+    const lookNudge = this.consume('KeyV');
+    const cameraLooked = this.lookMoved || lookNudge;
+    this.lookMoved = false;
+
     return {
       moveX: right - left,
       moveZ: down - up,
       jumpPressed: this.consume('Space'),
       jumpHeld: this.held.has('Space'),
+      sprintHeld,
+      sprintPressed: this.consume('ShiftLeft', 'ShiftRight'),
+      cameraLooked,
+      lookOffsetX: this.lookOffsetX + (lookNudge ? 0.6 : 0),
+      lookOffsetY: this.lookOffsetY,
       attackPressed: this.consume('KeyJ'),
       secondaryPressed: this.consume('KeyK'),
       interactPressed: this.consume('KeyE', 'KeyL'),
