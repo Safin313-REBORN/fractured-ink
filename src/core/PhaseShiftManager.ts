@@ -2,7 +2,9 @@ import { create } from 'zustand';
 import dialoguesData from '../../docs/dialogues.json';
 import { LEVELS_3D } from '../levels/levels3D';
 import { audioEngine } from './AudioEngine';
+import { emitJumpGhost, emitSmokePuff } from './CombatVFXBridge';
 import { physicsState, registerLevel3D } from './PhysicsState';
+import { timeScaleManager } from './TimeScaleManager';
 
 export type Reality = 'SCIFI' | 'FANTASY' | 'SYNC';
 export type CameraMode = 'thirdperson' | 'firstperson';
@@ -150,6 +152,7 @@ interface PhaseShiftStore {
   tutorialCompleted: Record<string, boolean>;
   tutorialSlowMoActive: boolean;
   cinematicIntroActive: boolean;
+  timeStopOrbit: boolean;
 
   // UI & settings state
   settings: GameSettings;
@@ -199,6 +202,8 @@ interface PhaseShiftStore {
   cycleVolumetricFog: () => void;
   cyclePostFxMode: () => void;
   setCinematicIntroActive: (active: boolean) => void;
+  toggleTimeStopOrbit: () => void;
+  setTimeStopOrbit: (active: boolean) => void;
   cycleCameraMode: () => void;
   setCameraMode: (m: CameraMode) => void;
   setPointerLocked: (locked: boolean) => void;
@@ -256,6 +261,7 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
   tutorialCompleted: {},
   tutorialSlowMoActive: false,
   cinematicIntroActive: false,
+  timeStopOrbit: false,
   activeDialogue: null,
   firedDialogues: {},
   toast: null,
@@ -283,9 +289,10 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
     const allowSync = chapter === 8 || chapter === 44;
     const startSync = chapter === 44 ? 100 : chapter === 8 ? 50 : 0;
     // Always re-register fresh level physics on launch or restart (fixes Restart Chapter bug!)
+    timeScaleManager.reset();
     registerLevel3D(LEVELS_3D[chapter]);
     get().resetLevelState(chapter, startReality, allowSync, startSync);
-    set((s) => ({ screen: 'play', runId: s.runId + 1, cinematicIntroActive: true }));
+    set((s) => ({ screen: 'play', runId: s.runId + 1, cinematicIntroActive: true, timeStopOrbit: false }));
     audioEngine.setReality(startReality);
   },
 
@@ -311,10 +318,28 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
     audioEngine.setReality(next);
     audioEngine.sfxShift(next);
 
-    // Crisp cinematic Phase-Shift lens feedback
+    // Crisp cinematic Phase-Shift lens feedback + mid-air Speed Ramp + Ghost Afterimage & Smoke!
     physicsState.shiftKickTimer = 0.15;
     physicsState.chromaPulseTimer = 0.28;
     physicsState.fovBoostTimer = !physicsState.grounded ? 0.42 : 0.22;
+    emitJumpGhost(physicsState.pos.x, physicsState.pos.y, physicsState.pos.z, physicsState.facingYaw, state.reality, 'shift');
+    const smokeCol = next === 'FANTASY' ? '#6ee7b7' : '#67e8f9';
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      emitSmokePuff(
+        physicsState.pos.x + Math.cos(a) * 0.28,
+        physicsState.pos.y + 0.55 + (i % 3) * 0.28,
+        physicsState.pos.z + Math.sin(a) * 0.28,
+        Math.cos(a) * 1.4,
+        0.5 + (i % 2) * 0.4,
+        Math.sin(a) * 1.4,
+        smokeCol,
+        0.82
+      );
+    }
+    if (!physicsState.grounded) {
+      timeScaleManager.triggerSpeedRamp(0.22, 0.34, 1.25, 0.22);
+    }
 
     // Mark tutorial Phase-Shift steps cleanly!
     const nextTut = { ...state.tutorialCompleted };
@@ -417,6 +442,7 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
       tutorialCompleted: {},
       tutorialSlowMoActive: false,
       cinematicIntroActive: false,
+      timeStopOrbit: false,
       activeDialogue: null,
       firedDialogues: {},
       paused: false,
@@ -470,10 +496,19 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
   togglePause: () => {
     const s = get();
     if (s.screen !== 'play' || s.chapterCleared || s.failed) return;
-    set({ paused: !s.paused, settingsOpen: false, helpOpen: false, codexOpen: false });
+    if (s.timeStopOrbit) {
+      timeScaleManager.setTimeStop(false);
+    }
+    set({ paused: !s.paused, timeStopOrbit: false, settingsOpen: false, helpOpen: false, codexOpen: false });
   },
-  setPaused: (p) => set({ paused: p }),
-  setFailed: (f) => set({ failed: f, paused: false, ...(f ? { velX: 0, velY: 0, velZ: 0, speed: 0 } : {}) }),
+  setPaused: (p) => {
+    if (p) timeScaleManager.setTimeStop(false);
+    set({ paused: p, ...(p ? { timeStopOrbit: false } : {}) });
+  },
+  setFailed: (f) => {
+    if (f) timeScaleManager.setTimeStop(false);
+    set({ failed: f, paused: false, ...(f ? { timeStopOrbit: false, velX: 0, velY: 0, velZ: 0, speed: 0 } : {}) });
+  },
 
   updateSettings: (patch) => {
     set((s) => {
@@ -553,6 +588,19 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
     }
   },
 
+  toggleTimeStopOrbit: () => {
+    const s = get();
+    if (s.screen !== 'play' || s.paused || s.failed || s.chapterCleared || s.codexOpen || s.settingsOpen || s.helpOpen) return;
+    const next = !s.timeStopOrbit;
+    s.setTimeStopOrbit(next);
+  },
+
+  setTimeStopOrbit: (active) => {
+    timeScaleManager.setTimeStop(active, physicsState.cameraYaw, physicsState.cameraPitch);
+    set({ timeStopOrbit: active });
+    get().showToast(active ? 'TIME-STOP ORBIT — 360° FREE CAM [P / F]' : 'TIME RESUMED');
+  },
+
   cycleCameraMode: () => {
     const next: CameraMode = get().cameraMode === 'thirdperson' ? 'firstperson' : 'thirdperson';
     set({ cameraMode: next });
@@ -583,7 +631,8 @@ export const usePhaseShiftStore = create<PhaseShiftStore>((set, get) => ({
       },
     };
     saveProgress(nextProg);
-    set({ chapterCleared: true, lastRank: rank, progress: nextProg, paused: false });
+    timeScaleManager.setTimeStop(false);
+    set({ chapterCleared: true, lastRank: rank, progress: nextProg, paused: false, timeStopOrbit: false });
     s.showToast(`CHAPTER ${s.chapter} CLEARED — RANK ${rank}!`);
   },
 }));

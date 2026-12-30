@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { applyAcrobaticPose } from './AcrobaticMoves';
 import { findBoneByPatterns } from './ModelUtils';
-import { LocomotionState, physicsState } from './PhysicsState';
+import { LocomotionState, physicsState, sampleGroundSurface } from './PhysicsState';
 
 export interface HumanoidBones {
   hips: THREE.Object3D | null;
@@ -31,6 +32,8 @@ export interface LocomotionConfig {
 // Pre-allocated scratch math objects (ZERO per-frame GC allocations!)
 const _euler = new THREE.Euler(0, 0, 0, 'XYZ');
 const _qDelta = new THREE.Quaternion();
+const _footWorldL = new THREE.Vector3();
+const _footWorldR = new THREE.Vector3();
 
 function applyAdditiveRot(bone: THREE.Object3D | null, rx: number, ry: number, rz: number): void {
   if (!bone) return;
@@ -74,12 +77,22 @@ export class HumanoidLocomotion {
   private currentKey: 'idle' | 'walk' | 'run' = 'idle';
   private cfg: Required<LocomotionConfig>;
 
-  // Smooth additive pose weights
+  // Smooth additive pose weights & Pillar 2 Analytical Foot IK state
   private jumpW = 0;
   private fallW = 0;
   private leanW = 0;
   private bankAngle = 0;
   private wasVisible = false;
+  private hipIkOffset = 0;
+  private leftAnchorX = 0;
+  private leftAnchorZ = 0;
+  private leftLocked = false;
+  private rightAnchorX = 0;
+  private rightAnchorZ = 0;
+  private rightLocked = false;
+  public rootPitch = 0;
+  public rootYawSpin = 0;
+  public rootOffsetY = 0;
 
   constructor(root: THREE.Object3D, animations: THREE.AnimationClip[], cfg: LocomotionConfig) {
     this.mixer = new THREE.AnimationMixer(root);
@@ -122,10 +135,17 @@ export class HumanoidLocomotion {
     return 'idle';
   }
 
-  public update(dt: number, isVisible: boolean, syncPhaseWrite: boolean): void {
+  public update(dt: number, isVisible: boolean, syncPhaseWrite: boolean, isSciFi = true): void {
     const s = physicsState;
     if (!isVisible) {
       this.wasVisible = false;
+      this.leftLocked = false;
+      this.rightLocked = false;
+      return;
+    }
+
+    // Freeze skeletal animation & IK completely during Hit-Stop (3 frames) & Time-Stop Orbit!
+    if (dt <= 0) {
       return;
     }
 
@@ -239,5 +259,90 @@ export class HumanoidLocomotion {
       applyAdditiveRot(this.bones.leftFoot, -0.18 * landImpact, 0, 0);
       applyAdditiveRot(this.bones.rightFoot, -0.18 * landImpact, 0, 0);
     }
+
+    // 6. Pillar 2: Two-Bone Analytical Foot IK + Stance Foot-Locking (zero ice-skating!)
+    const reality = isSciFi ? 'SCIFI' : 'FANTASY';
+    let targetHipDip = 0;
+    if (s.grounded && this.bones.leftFoot && this.bones.rightFoot && s.aerialFlipTimer <= 0 && s.rollTimer <= 0) {
+      this.bones.leftFoot.getWorldPosition(_footWorldL);
+      this.bones.rightFoot.getWorldPosition(_footWorldR);
+
+      const gL = sampleGroundSurface(_footWorldL.x, _footWorldL.z, s.pos.y + 0.5, reality, 1.4);
+      const gR = sampleGroundSurface(_footWorldR.x, _footWorldR.z, s.pos.y + 0.5, reality, 1.4);
+
+      const dL = gL.found ? _footWorldL.y - gL.y : 0;
+      const dR = gR.found ? _footWorldR.y - gR.y : 0;
+
+      // Track stance-phase planted foot world XZ anchor
+      const liftThresh = 0.14;
+      if (dL < liftThresh && hSpd > 0.25) {
+        if (!this.leftLocked) {
+          this.leftLocked = true;
+          this.leftAnchorX = _footWorldL.x;
+          this.leftAnchorZ = _footWorldL.z;
+        }
+        const slipX = this.leftAnchorX - _footWorldL.x;
+        const slipZ = this.leftAnchorZ - _footWorldL.z;
+        const slipMag = Math.min(0.18, Math.hypot(slipX, slipZ));
+        if (slipMag > 0.01) {
+          applyAdditiveRot(this.bones.leftUpLeg, -slipMag * 0.65, 0, 0);
+          applyAdditiveRot(this.bones.leftLeg, slipMag * 0.95, 0, 0);
+          applyAdditiveRot(this.bones.leftFoot, -slipMag * 0.30, 0, 0);
+        }
+      } else {
+        this.leftLocked = false;
+      }
+
+      if (dR < liftThresh && hSpd > 0.25) {
+        if (!this.rightLocked) {
+          this.rightLocked = true;
+          this.rightAnchorX = _footWorldR.x;
+          this.rightAnchorZ = _footWorldR.z;
+        }
+        const slipX = this.rightAnchorX - _footWorldR.x;
+        const slipZ = this.rightAnchorZ - _footWorldR.z;
+        const slipMag = Math.min(0.18, Math.hypot(slipX, slipZ));
+        if (slipMag > 0.01) {
+          applyAdditiveRot(this.bones.rightUpLeg, -slipMag * 0.65, 0, 0);
+          applyAdditiveRot(this.bones.rightLeg, slipMag * 0.95, 0, 0);
+          applyAdditiveRot(this.bones.rightFoot, -slipMag * 0.30, 0, 0);
+        }
+      } else {
+        this.rightLocked = false;
+      }
+
+      // Smooth pelvis Y-offset for uneven terrain / step edges so neither knee hyperextends
+      if (gL.found && gR.found) {
+        const minGround = Math.min(gL.y, gR.y);
+        targetHipDip = THREE.MathUtils.clamp(s.pos.y - minGround, 0, 0.14);
+      }
+      // Match ankle pitch subtly to ground plane normal
+      const slopeL = Math.atan2(gL.nz, Math.max(0.01, gL.ny));
+      const slopeR = Math.atan2(gR.nz, Math.max(0.01, gR.ny));
+      applyAdditiveRot(this.bones.leftFoot, THREE.MathUtils.clamp(slopeL, -0.32, 0.32), 0, 0);
+      applyAdditiveRot(this.bones.rightFoot, THREE.MathUtils.clamp(slopeR, -0.32, 0.32), 0, 0);
+    } else {
+      this.leftLocked = false;
+      this.rightLocked = false;
+    }
+
+    this.hipIkOffset += (targetHipDip - this.hipIkOffset) * (1 - Math.exp(-14 * clampedDt));
+    if (this.bones.hips && this.hipIkOffset > 0.002) {
+      this.bones.hips.position.y -= this.hipIkOffset;
+    }
+
+    // 7. Pillar 1 & 3: Layered Upper-Body 3-Hit Slash Combo + Aerial Flip + Combat Roll + Skid!
+    const acro = applyAcrobaticPose(this.bones, {
+      slashTimer: s.slashTimer,
+      slashCombo: s.slashCombo,
+      parryTimer: s.parryTimer,
+      aerialFlipTimer: s.aerialFlipTimer,
+      rollTimer: s.rollTimer,
+      skidTimer: s.skidTimer,
+      isSciFi,
+    });
+    this.rootPitch = acro.rootPitch;
+    this.rootYawSpin = acro.rootYawSpin;
+    this.rootOffsetY = acro.rootOffsetY;
   }
 }

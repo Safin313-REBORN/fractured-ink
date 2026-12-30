@@ -1,5 +1,7 @@
 import { audioEngine } from './AudioEngine';
+import { emitContactSparks, emitJumpGhost, emitSmokePuff } from './CombatVFXBridge';
 import { BossHUD, DialogueEntry, Reality } from './PhaseShiftManager';
+import { timeScaleManager } from './TimeScaleManager';
 
 export type CollisionLayer = 'shared' | 'scifi-only' | 'fantasy-only';
 
@@ -101,6 +103,7 @@ export interface InputSnapshot {
   moveZ: number;
   orbitDeltaX: number;
   orbitDeltaY: number;
+  wheelDelta: number;
   pointerLocked: boolean;
   jumpPressed: boolean;
   jumpHeld: boolean;
@@ -183,11 +186,21 @@ export const physicsState = {
   tutorialSlowMoFired: false,
   time: 0,
   elapsedSec: 0,
+  simDt: 0.016,
+  vfxDt: 0.016,
+  worldTimeScale: 1.0,
+  slowMoAmount: 0.0,
   cameraShake: 0,
   shiftKickTimer: 0,
   fovBoostTimer: 0,
   chromaPulseTimer: 0,
   landImpactKick: 0,
+  slashCombo: 0,
+  slashComboWindow: 0,
+  aerialFlipTimer: 0,
+  rollTimer: 0,
+  skidTimer: 0,
+  prevHorizSpeed: 0,
   cinematicIntroTimer: 0,
   cinematicIntroDuration: 2.6,
   cinematicIntroKind: null as 'chapter' | 'boss' | null,
@@ -270,11 +283,21 @@ export function registerLevel3D(setup: LevelSetup3D): void {
   physicsState.tutorialSlowMoFired = false;
 
   physicsState.elapsedSec = 0;
+  physicsState.simDt = 0.016;
+  physicsState.vfxDt = 0.016;
+  physicsState.worldTimeScale = 1.0;
+  physicsState.slowMoAmount = 0.0;
   physicsState.cameraShake = 0;
   physicsState.shiftKickTimer = 0;
   physicsState.fovBoostTimer = 0;
   physicsState.chromaPulseTimer = 0;
   physicsState.landImpactKick = 0;
+  physicsState.slashCombo = 0;
+  physicsState.slashComboWindow = 0;
+  physicsState.aerialFlipTimer = 0;
+  physicsState.rollTimer = 0;
+  physicsState.skidTimer = 0;
+  physicsState.prevHorizSpeed = 0;
   physicsState.cinematicIntroKind = setup.boss ? 'boss' : 'chapter';
   physicsState.cinematicIntroDuration = setup.boss ? 3.6 : 2.6;
   physicsState.cinematicIntroTimer = physicsState.cinematicIntroDuration;
@@ -325,6 +348,12 @@ export function respawnAtCheckpoint3D(): void {
   s.chromaPulseTimer = 0;
   s.fovBoostTimer = 0;
   s.landImpactKick = 0;
+  s.slashCombo = 0;
+  s.slashComboWindow = 0;
+  s.aerialFlipTimer = 0;
+  s.rollTimer = 0;
+  s.skidTimer = 0;
+  s.prevHorizSpeed = 0;
   s.failed = false;
   s.projectiles = [];
 }
@@ -340,6 +369,43 @@ export function isPlatformSolid(p: PlatformBox, reality: Reality): boolean {
   if (!isLayerActive(p.layer, reality)) return false;
   if (p.kind === 'corrupted') return Boolean(p.purified);
   return p.kind === 'solid' || p.kind === 'bounce';
+}
+
+export interface GroundSample {
+  y: number;
+  nx: number;
+  ny: number;
+  nz: number;
+  found: boolean;
+}
+
+/**
+ * Analytical downward ground surface query for Pillar 2 Two-Bone Foot IK
+ * and Pillar 4 Contact Spark real ground-bounce physics (zero allocations).
+ */
+export function sampleGroundSurface(
+  x: number,
+  z: number,
+  refY: number,
+  reality: Reality,
+  maxDrop = 3.5
+): GroundSample {
+  let bestY = -999;
+  let found = false;
+  const platforms = physicsState.platforms;
+  for (let i = 0; i < platforms.length; i++) {
+    const p = platforms[i];
+    if (!isPlatformSolid(p, reality)) continue;
+    const hw = p.size[0] * 0.5;
+    const hd = p.size[2] * 0.5;
+    if (x < p.pos[0] - hw || x > p.pos[0] + hw || z < p.pos[2] - hd || z > p.pos[2] + hd) continue;
+    const top = p.pos[1] + p.size[1] * 0.5;
+    if (top <= refY + 0.55 && top >= refY - maxDrop && top > bestY) {
+      bestY = top;
+      found = true;
+    }
+  }
+  return { y: found ? bestY : refY, nx: 0, ny: 1, nz: 0, found };
 }
 
 export function resolveSwapUnstuck(reality: Reality): void {
@@ -474,6 +540,11 @@ export function stepPlayerPhysics(
   s.fovBoostTimer = Math.max(0, s.fovBoostTimer - dt);
   s.chromaPulseTimer = Math.max(0, s.chromaPulseTimer - dt);
   s.landImpactKick = Math.max(0, s.landImpactKick - dt * 3.8);
+  s.slashComboWindow = Math.max(0, s.slashComboWindow - dt);
+  if (s.slashComboWindow <= 0 && s.slashTimer <= 0) s.slashCombo = 0;
+  s.aerialFlipTimer = Math.max(0, s.aerialFlipTimer - dt);
+  s.rollTimer = Math.max(0, s.rollTimer - dt);
+  s.skidTimer = Math.max(0, s.skidTimer - dt);
 
   if (s.cinematicIntroTimer > 0) {
     s.cinematicIntroTimer = Math.max(0, s.cinematicIntroTimer - dt);
@@ -511,6 +582,8 @@ export function stepPlayerPhysics(
       s.grappleTarget = { x: anchor.pos[0], y: anchor.pos[1], z: anchor.pos[2] };
       s.grounded = false;
       s.fovBoostTimer = Math.max(s.fovBoostTimer, 0.35);
+      emitJumpGhost(s.pos.x, s.pos.y, s.pos.z, s.facingYaw, reality, 'dash');
+      emitSmokePuff(s.pos.x, s.pos.y + 0.5, s.pos.z, 0, 0.6, 0, isSci ? '#67e8f9' : '#6ee7b7', 0.85);
       audioEngine.sfxJump(true);
       cb.onToast(isSci ? 'GRAPPLE WIRE LAUNCHED!' : 'SPIRIT VINE CONJURED!');
     } else if (isFan || isSync) {
@@ -518,16 +591,27 @@ export function stepPlayerPhysics(
     }
   }
 
-  // Primary Attack [J]: Katana (SCIFI), Spirit Orb (FANTASY), Ink-Plasma Wave (SYNC!)
+  // Primary Attack [J]: 3-Hit Katana Combo (SCIFI), Spirit Orb (FANTASY), Ink-Plasma Wave (SYNC!)
   if (input.attackPressed && s.slashCooldown <= 0) {
+    if (s.slashComboWindow > 0) s.slashCombo = (s.slashCombo + 1) % 3;
+    else s.slashCombo = 0;
+    s.slashComboWindow = 0.78;
     s.slashTimer = 0.24;
-    s.slashCooldown = isSync ? 0.17 : 0.22;
+    s.slashCooldown = isSync ? 0.16 : 0.21;
     audioEngine.sfxAttack(isSci || isSync);
     if (cb.chapter === 3) cb.onTutorialStep?.('c3_katana');
     if (cb.chapter === 4) cb.onTutorialStep?.('c4_staff');
 
     const dirX = Math.sin(s.facingYaw);
     const dirZ = Math.cos(s.facingYaw);
+
+    // Finisher lunge impulse on Hit 3!
+    if (s.slashCombo === 2 && (isSci || isSync)) {
+      s.vel.x += dirX * 5.2;
+      s.vel.z += dirZ * 5.2;
+      s.fovBoostTimer = Math.max(s.fovBoostTimer, 0.22);
+      emitSmokePuff(s.pos.x, s.pos.y + 0.65, s.pos.z, -dirX * 1.6, 0.4, -dirZ * 1.6, '#67e8f9', 0.75);
+    }
 
     if (isSci || isSync) {
       s.katanaCharge = Math.max(0, s.katanaCharge - 15);
@@ -540,23 +624,42 @@ export function stepPlayerPhysics(
               const target = s.platforms.find((t) => t.id === p.targetId);
               if (target) target.disabled = true;
             }
+            emitContactSparks(p.pos[0], p.pos[1], p.pos[2], -dirX, 0.5, -dirZ, 110, 'steel');
+            timeScaleManager.triggerHitStop(3);
             s.cameraShake = 0.35;
-            audioEngine.sfxParry();
+            audioEngine.sfxSteelClash();
             cb.onToast('TERMINAL HACKED — LASER GATE OFFLINE!');
           }
         }
       }
       // Melee enemies & boss
       const range = isSync ? 4.8 : 3.8;
-      const dmg = isSync ? 4 : 2;
+      const dmg = (isSync ? 4 : 2) + (s.slashCombo === 2 ? 1 : 0);
+      let struckAny = false;
       for (const e of s.enemies) {
         if (!e.alive || !isLayerActive(e.layer, reality)) continue;
         if (Math.hypot(e.pos[0] - s.pos.x, e.pos[1] - (s.pos.y + 1), e.pos[2] - s.pos.z) < range) {
           damageEnemy(e, dmg);
+          emitContactSparks(e.pos[0], e.pos[1], e.pos[2], -dirX, 0.55, -dirZ, 110, isSync ? 'sync' : 'steel');
+          struckAny = true;
         }
       }
       if (s.boss && Math.hypot(s.boss.pos[0] - s.pos.x, s.boss.pos[1] - (s.pos.y + 1), s.boss.pos[2] - s.pos.z) < range + 2.4) {
         damageBoss(dmg, isSync ? 'SYNC' : 'SCIFI', cb);
+        emitContactSparks(
+          (s.pos.x + s.boss.pos[0]) * 0.5,
+          s.pos.y + 1.15,
+          (s.pos.z + s.boss.pos[2]) * 0.5,
+          -dirX, 0.65, -dirZ, 135, isSync ? 'sync' : 'steel'
+        );
+        struckAny = true;
+      }
+      if (struckAny) {
+        timeScaleManager.triggerHitStop(3);
+        audioEngine.sfxSteelClash();
+        if (s.slashCombo === 2) {
+          timeScaleManager.triggerSpeedRamp(0.24, 0.28, 1.25, 0.20);
+        }
       }
       // In SYNC Mode, unleash a huge Ink-Plasma Edge wave!
       if (isSync) {
@@ -611,6 +714,10 @@ export function stepPlayerPhysics(
       s.wolfCooldown = 0.68;
       s.invulnTimer = 0.34;
       s.fovBoostTimer = Math.max(s.fovBoostTimer, 0.35);
+      emitJumpGhost(s.pos.x, s.pos.y, s.pos.z, s.facingYaw, reality, 'dash');
+      for (let i = 0; i < 4; i++) {
+        emitSmokePuff(s.pos.x, s.pos.y + 0.35 + i * 0.14, s.pos.z, (Math.random() - 0.5) * 1.6, 0.5, (Math.random() - 0.5) * 1.6, '#6ee7b7', 0.72);
+      }
       s.vel.x = Math.sin(s.facingYaw) * 19;
       s.vel.z = Math.cos(s.facingYaw) * 19;
       audioEngine.sfxJump(true);
@@ -722,12 +829,26 @@ export function stepPlayerPhysics(
       s.coyoteTimer = 0;
       s.jumpBuffer = 0;
       s.jumpsLeft = 1;
+      emitJumpGhost(s.pos.x, s.pos.y, s.pos.z, s.facingYaw, reality, 'jump');
+      const puffCol = isFan ? '#a7f3d0' : '#bae6fd';
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        emitSmokePuff(s.pos.x + Math.cos(a) * 0.25, s.pos.y + 0.12, s.pos.z + Math.sin(a) * 0.25, Math.cos(a) * 1.35, 0.55, Math.sin(a) * 1.35, puffCol, 0.62);
+      }
       audioEngine.sfxJump(false);
       if (cb.chapter === 1) cb.onTutorialStep?.('c1_jump');
     } else if (s.jumpsLeft > 0) {
       s.vel.y = isFan || isSync ? 11.8 : 10.8;
       s.jumpsLeft--;
       s.jumpBuffer = 0;
+      s.aerialFlipTimer = 0.56; // 360° acrobatic tuck somersault!
+      s.fovBoostTimer = Math.max(s.fovBoostTimer, 0.32);
+      emitJumpGhost(s.pos.x, s.pos.y, s.pos.z, s.facingYaw, reality, 'flip');
+      const puffCol = isFan ? '#fde68a' : '#67e8f9';
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        emitSmokePuff(s.pos.x + Math.cos(a) * 0.32, s.pos.y + 0.25, s.pos.z + Math.sin(a) * 0.32, Math.cos(a) * 1.8, 0.3, Math.sin(a) * 1.8, puffCol, 0.72);
+      }
       audioEngine.sfxJump(true);
       if (cb.chapter === 1) cb.onTutorialStep?.('c1_jump');
     }
@@ -808,13 +929,28 @@ export function stepPlayerPhysics(
     }
   }
 
-  // Locomotion state machine + landing impact timer (shared across Rayan ↔ Maya swaps!)
+  // Locomotion state machine + landing impact / combat roll / sprint-to-stop skid
   s.landTimer = Math.max(0, s.landTimer - dt);
+  const hSpdNow = Math.hypot(s.vel.x, s.vel.z);
   if (!prevGrounded && s.grounded && prevVelY < -3.5) {
     s.landTimer = 0.22;
     s.lastAirVelY = Math.abs(prevVelY);
+    if (s.lastAirVelY > 7.5 && hSpdNow > 3.2) {
+      s.rollTimer = 0.44; // Parkour combat shoulder roll!
+      s.vel.x *= 1.12;
+      s.vel.z *= 1.12;
+    }
+    const dustCol = isFan ? '#a7f3d0' : '#cbd5e1';
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      emitSmokePuff(s.pos.x + Math.cos(a) * 0.28, s.pos.y + 0.08, s.pos.z + Math.sin(a) * 0.28, Math.cos(a) * 1.4, 0.35, Math.sin(a) * 1.4, dustCol, 0.52);
+    }
   }
-  const hSpdNow = Math.hypot(s.vel.x, s.vel.z);
+  if (s.grounded && s.prevHorizSpeed > 6.5 && hSpdNow < 2.2) {
+    s.skidTimer = 0.26;
+    emitSmokePuff(s.pos.x, s.pos.y + 0.1, s.pos.z, s.vel.x * 0.3, 0.35, s.vel.z * 0.3, isFan ? '#d1fae5' : '#94a3b8', 0.55);
+  }
+  s.prevHorizSpeed = hSpdNow;
   if (!s.grounded) {
     s.locomotionState = s.vel.y > 0.8 ? 'jump' : 'fall';
   } else if (s.landTimer > 0 && hSpdNow < 1.5) {
@@ -1039,12 +1175,16 @@ function updateProjectiles(wdt: number, reality: Reality, cb: PhysicsCallbacks):
         if (!e.alive || !isLayerActive(e.layer, reality)) continue;
         if (Math.hypot(pr.x - e.pos[0], pr.y - e.pos[1], pr.z - e.pos[2]) < 1.35) {
           damageEnemy(e, pr.damage);
+          emitContactSparks(pr.x, pr.y, pr.z, -pr.vx * 0.05, 0.65, -pr.vz * 0.05, 90, reality === 'FANTASY' ? 'emerald' : 'steel');
+          timeScaleManager.triggerHitStop(3);
           if (!pr.isWave) pr.life = 0;
         }
       }
       // Hit boss
       if (s.boss && Math.hypot(pr.x - s.boss.pos[0], pr.y - s.boss.pos[1], pr.z - s.boss.pos[2]) < 2.8) {
         damageBoss(pr.damage, pr.isWave ? 'SYNC' : reality, cb);
+        emitContactSparks(pr.x, pr.y, pr.z, -pr.vx * 0.05, 0.72, -pr.vz * 0.05, 120, reality === 'FANTASY' ? 'emerald' : pr.isWave ? 'sync' : 'steel');
+        timeScaleManager.triggerHitStop(3);
         if (!pr.isWave) pr.life = 0;
       }
     } else {
@@ -1057,8 +1197,12 @@ function updateProjectiles(wdt: number, reality: Reality, cb: PhysicsCallbacks):
           pr.vy = -pr.vy * 1.4;
           pr.color = '#22d3ee';
           pr.damage = 4;
-          s.cameraShake = 0.35;
+          s.cameraShake = 0.42;
+          emitContactSparks(pr.x, pr.y, pr.z, Math.sign(pr.vx), 0.55, Math.sign(pr.vz) * 0.5, 145, 'steel');
+          timeScaleManager.triggerHitStop(3);
+          timeScaleManager.triggerSpeedRamp(0.20, 0.42, 1.25, 0.24);
           if (s.allowSync) s.syncCharge = Math.min(100, s.syncCharge + 18);
+          audioEngine.sfxSteelClash();
           audioEngine.sfxParry();
           cb.onToast('PLASMA PARRY — REFLECTED 4x!');
         } else if (s.wolfTimer <= 0) {

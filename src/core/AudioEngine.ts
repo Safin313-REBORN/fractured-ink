@@ -198,6 +198,24 @@ class AudioEngineClass {
     }
   }
 
+  private lastTimeScale = 1.0;
+  public setTimeScale(scale: number): void {
+    if (!this.filter || !this.ctx) return;
+    const clamped = Math.max(0, Math.min(1.3, scale));
+    if (Math.abs(clamped - this.lastTimeScale) < 0.02) return;
+    this.lastTimeScale = clamped;
+    const freq = clamped < 0.05 ? 340 : clamped < 0.55 ? 680 + clamped * 1400 : this.overclocked ? 850 : 18000;
+    this.filter.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.06);
+  }
+
+  public sfxSteelClash(): void {
+    if (!this.ctx || !this.masterGain || this.muted) return;
+    // Sharp metallic clang overtones + spark transient
+    this.sfx(1720, 0.14, 'triangle', 0.14);
+    this.sfx(2840, 0.10, 'sine', 0.10, 0.008);
+    this.sfx(112, 0.12, 'sawtooth', 0.15);
+  }
+
   private startScheduler(): void {
     if (this.schedulerId !== null) window.clearInterval(this.schedulerId);
     this.schedulerId = window.setInterval(() => {

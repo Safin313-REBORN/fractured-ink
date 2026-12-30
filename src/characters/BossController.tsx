@@ -120,6 +120,7 @@ const BossDualRig: React.FC<{
   useFrame(() => {
     const b = physicsState.boss;
     if (!b) return;
+    const isFrozen = physicsState.simDt <= 0;
     const dead = mode === 'SCIFI' ? b.scifiHp <= 0 : b.fantasyHp <= 0;
     const desired = dead
       ? 'Death'
@@ -127,19 +128,22 @@ const BossDualRig: React.FC<{
       ? 'Punch'
       : 'Walking';
     const match = names.find((n) => n.toLowerCase() === desired.toLowerCase()) || names[0];
-    if (match && actions[match] && currentClip.current !== match) {
-      const prev = actions[currentClip.current];
-      const next = actions[match]!;
-      if (prev) prev.fadeOut(0.18);
-      next.reset().fadeIn(0.18).play();
-      if (desired === 'Death') {
-        next.setLoop(THREE.LoopOnce, 1);
-        next.clampWhenFinished = true;
-      } else {
-        next.setLoop(THREE.LoopRepeat, Infinity);
-        next.clampWhenFinished = false;
+    if (match && actions[match]) {
+      actions[match]!.timeScale = isFrozen ? 0 : Math.max(0.18, physicsState.worldTimeScale);
+      if (currentClip.current !== match && !isFrozen) {
+        const prev = actions[currentClip.current];
+        const next = actions[match]!;
+        if (prev) prev.fadeOut(0.18);
+        next.reset().fadeIn(0.18).play();
+        if (desired === 'Death') {
+          next.setLoop(THREE.LoopOnce, 1);
+          next.clampWhenFinished = true;
+        } else {
+          next.setLoop(THREE.LoopRepeat, Infinity);
+          next.clampWhenFinished = false;
+        }
+        currentClip.current = match;
       }
-      currentClip.current = match;
     }
   });
 

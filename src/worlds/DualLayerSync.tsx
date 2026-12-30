@@ -5,6 +5,7 @@ import { audioEngine } from '../core/AudioEngine';
 import { InputController } from '../core/InputController';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { getBossHud, isPlatformSolid, PlatformBox, physicsState, stepPlayerPhysics } from '../core/PhysicsState';
+import { timeScaleManager } from '../core/TimeScaleManager';
 import { usePBRMaterialSet } from './PBRTextureLoader';
 import { getPBRTextures } from './ProceduralTextures';
 
@@ -139,10 +140,26 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
   useFrame((_, rawDt) => {
     const dt = Math.min(0.05, rawDt);
     const store = usePhaseShiftStore.getState();
+    const s = physicsState;
 
-    if (!store.codexOpen && !store.settingsOpen && !store.helpOpen && !store.paused && !store.chapterCleared && !store.failed) {
-      const input = InputController.sample();
-      stepPlayerPhysics(dt, input, store.reality, {
+    const isPausedOrBlocked = store.codexOpen || store.settingsOpen || store.helpOpen || store.paused || store.chapterCleared || store.failed;
+    const input = isPausedOrBlocked ? null : InputController.sample();
+
+    // Centralized Time-Scale, 3-Frame Hit-Stop, Dynamic Speed Ramp & Time-Stop Bullet-Time Orbit!
+    const tt = timeScaleManager.tick(
+      isPausedOrBlocked ? 0 : dt,
+      s.overclockTimer > 0,
+      s.tutorialSlowMoTimer > 0
+    );
+    s.simDt = tt.simDt;
+    s.vfxDt = tt.vfxDt;
+    s.worldTimeScale = tt.timeScale;
+    s.slowMoAmount = tt.slowMoAmount;
+    audioEngine.setTimeScale(tt.isTimeStop ? 0 : tt.timeScale);
+
+    // Step player & world physics ONLY when simDt > 0 (freezes solid in Hit-Stop & Time-Stop Orbit!)
+    if (input && tt.simDt > 0) {
+      stepPlayerPhysics(tt.simDt, input, store.reality, {
         onToast: (msg) => store.showToast(msg),
         onCollectPage: (id, title) => store.collectPage(id, title),
         onDialogueZone: (id, lines) => store.queueDialogue(id, lines),
@@ -157,8 +174,18 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
       });
     }
 
+    // Update Time-Stop Orbit controls using rawDt so camera glides at crisp 60 FPS while world is frozen!
+    if (tt.isTimeStop && input) {
+      if (input.orbitDeltaX !== 0 || input.orbitDeltaY !== 0) {
+        timeScaleManager.orbitYaw -= input.orbitDeltaX * 0.0045;
+        timeScaleManager.orbitPitch = Math.max(-0.22, Math.min(1.12, timeScaleManager.orbitPitch + input.orbitDeltaY * 0.0045));
+      }
+      if (input.moveRight !== 0) timeScaleManager.orbitYaw += input.moveRight * dt * 2.1;
+      if (input.moveForward !== 0) timeScaleManager.orbitZoom = Math.max(1.6, Math.min(9.5, timeScaleManager.orbitZoom - input.moveForward * dt * 4.5));
+      if (input.wheelDelta !== 0) timeScaleManager.orbitZoom = Math.max(1.6, Math.min(9.5, timeScaleManager.orbitZoom + input.wheelDelta * 0.004));
+    }
+
     // Tactile Footstep & Landing Foley + Landing Ripple
-    const s = physicsState;
     const hSpd = Math.hypot(s.vel.x, s.vel.z);
     if (s.grounded && hSpd > 0.9) {
       const stepPhase = Math.floor(s.walkCycle / Math.PI);
@@ -234,7 +261,9 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
     // Dynamic FOV: 50° idle/walk -> 58° sprint/run -> 66° mid-air Phase-Shift / dash burst
     const perspCam = camera as THREE.PerspectiveCamera;
     let targetFov: number;
-    if (store.cameraMode === 'firstperson') {
+    if (tt.isTimeStop) {
+      targetFov = 48;
+    } else if (store.cameraMode === 'firstperson') {
       targetFov = s.fovBoostTimer > 0 ? 80 : Math.min(78, 68 + hSpd * 0.9);
     } else if (s.fovBoostTimer > 0) {
       targetFov = 66;
@@ -268,7 +297,20 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
       store.setCinematicIntroActive(false);
     }
 
-    if (store.cameraMode === 'firstperson') {
+    if (tt.isTimeStop) {
+      // Pillar 10: Time-Stop 360° Bullet-Time Orbit Camera — walk/orbit freely around the frozen sculpture!
+      const oy = timeScaleManager.orbitYaw;
+      const op = timeScaleManager.orbitPitch;
+      const dist = timeScaleManager.orbitZoom;
+      _pivot.set(s.pos.x, s.pos.y + 1.15, s.pos.z);
+      _camTarget.set(
+        _pivot.x - Math.sin(oy) * Math.cos(op) * dist,
+        Math.max(-4.5, _pivot.y + Math.sin(op) * dist),
+        _pivot.z - Math.cos(oy) * Math.cos(op) * dist
+      );
+      camera.position.lerp(_camTarget, 1 - Math.exp(-16 * dt));
+      camera.lookAt(_pivot);
+    } else if (store.cameraMode === 'firstperson') {
       const eyeH = store.reality === 'FANTASY' ? 1.48 : 1.62;
       const bobY = s.grounded && hSpd > 0.6 ? Math.sin(s.walkCycle * 2) * 0.075 : breathY * 1.5;
       const landDip = s.landImpactKick * 0.14;
@@ -384,7 +426,8 @@ export const DualLayerSync: React.FC<{ platforms: PlatformBox[] }> = ({ platform
         camera.position.copy(_camTarget);
         smoothLookInit.current = true;
       } else {
-        camera.position.lerp(_camTarget, 1 - Math.exp(-13 * dt));
+        const blendRate = timeScaleManager.resumeBlendTimer > 0 ? 7.5 : 13;
+        camera.position.lerp(_camTarget, 1 - Math.exp(-blendRate * dt));
       }
 
       camera.lookAt(_camLook);

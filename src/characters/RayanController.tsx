@@ -11,6 +11,8 @@ import {
 } from '../core/ModelUtils';
 import { usePhaseShiftStore } from '../core/PhaseShiftManager';
 import { physicsState } from '../core/PhysicsState';
+import { WeaponFollowThrough } from '../core/WeaponFollowThrough';
+import { ClothSimMesh } from './ClothSimMesh';
 
 // Pre-allocated scratch math objects (ZERO per-frame GC allocations)
 const _targetEuler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -107,6 +109,8 @@ export const RayanController: React.FC = () => {
 
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
+  const acroRef = useRef<THREE.Group>(null);
+  const clothRef = useRef<THREE.Group>(null);
   const fpRef = useRef<THREE.Group>(null);
   const slashRef = useRef<THREE.Mesh>(null);
   const parryRef = useRef<THREE.Mesh>(null);
@@ -133,6 +137,7 @@ export const RayanController: React.FC = () => {
 
   const katanaBuilt = useMemo(() => buildCyberKatana(1.08), []);
   const fpKatana = useMemo(() => buildCyberKatana(0.88), []);
+  const bladeSpring = useMemo(() => new WeaponFollowThrough(165, 14.5), []);
 
   useEffect(() => {
     return () => {
@@ -143,11 +148,13 @@ export const RayanController: React.FC = () => {
   useFrame((_, rawDt) => {
     const dt = Math.min(0.05, rawDt);
     const s = physicsState;
+    const simDt = s.simDt;
     if (!rootRef.current) return;
     const active = reality === 'SCIFI' || reality === 'SYNC';
     rootRef.current.visible = active;
+    if (clothRef.current) clothRef.current.visible = active && cameraMode !== 'firstperson';
 
-    locomotion.update(dt, active, true);
+    locomotion.update(simDt, active, true, true);
     if (!active) {
       wasActiveRef.current = false;
       return;
@@ -160,22 +167,43 @@ export const RayanController: React.FC = () => {
     if (!wasActiveRef.current) {
       // Snap immediately on Phase-Shift frame so character never spins from stale rotation
       rootRef.current.quaternion.copy(_targetQuat);
+      bladeSpring.reset(0.28, 0, -0.34);
       wasActiveRef.current = true;
-    } else {
-      rootRef.current.quaternion.slerp(_targetQuat, 1 - Math.exp(-13 * dt));
+    } else if (simDt > 0) {
+      rootRef.current.quaternion.slerp(_targetQuat, 1 - Math.exp(-13 * simDt));
     }
 
     const isFP = cameraMode === 'firstperson';
     if (bodyRef.current) bodyRef.current.visible = !isFP;
 
+    // Apply acrobatic aerial flip / combat roll / spin-finisher root motion cleanly
+    if (acroRef.current) {
+      acroRef.current.position.y = 0.9 + locomotion.rootOffsetY;
+      acroRef.current.rotation.set(locomotion.rootPitch, locomotion.rootYawSpin, 0);
+    }
+
+    // Pillar 3: Damped spring-mass follow-through on the Cyber-Katana (body turns first, blade lags & settles!)
+    const hSpd = Math.hypot(s.vel.x, s.vel.z);
+    let tgtP = 0.28;
+    let tgtY = 0.0;
+    let tgtR = -0.34;
     if (s.slashTimer > 0) {
       const prog = (0.24 - s.slashTimer) / 0.24;
-      katanaBuilt.rotation.x = Math.PI * 0.12 + prog * 1.65;
-      katanaBuilt.rotation.z = -1.1 + prog * 2.2;
-    } else {
-      katanaBuilt.rotation.x = 0.28;
-      katanaBuilt.rotation.z = -0.34;
+      if (s.slashCombo === 1) {
+        tgtP = 1.45 - prog * 1.95;
+        tgtR = 0.95 - prog * 2.1;
+      } else {
+        tgtP = Math.PI * 0.12 + prog * 1.65;
+        tgtR = -1.1 + prog * 2.2;
+      }
+      tgtY = (prog - 0.5) * 0.85;
+    } else if (s.parryTimer > 0) {
+      tgtP = 0.62;
+      tgtY = 0.45;
+      tgtR = 0.82;
     }
+    const lag = bladeSpring.step(simDt, tgtP, tgtY, tgtR, s.turnRate, hSpd, s.slashTimer, s.slashCombo);
+    katanaBuilt.rotation.set(lag.pitch, lag.yaw, lag.roll);
 
     if (fpRef.current) {
       fpRef.current.visible = isFP;
@@ -188,61 +216,112 @@ export const RayanController: React.FC = () => {
 
     if (slashRef.current) {
       slashRef.current.visible = s.slashTimer > 0;
-      slashRef.current.rotation.z = (0.24 - s.slashTimer) * 8;
+      slashRef.current.rotation.z = (0.24 - s.slashTimer) * 8 * (s.slashCombo === 1 ? -1 : 1);
     }
     if (parryRef.current) parryRef.current.visible = s.parryTimer > 0;
     if (overclockRef.current) {
       overclockRef.current.visible = s.overclockTimer > 0;
       overclockRef.current.rotation.z = s.time * 4;
     }
+    void dt;
   });
 
   return (
-    <group ref={rootRef}>
-      {/* First-Person Sculpted Cyber-Katana Viewmodel */}
-      <group ref={fpRef} visible={false}>
-        <primitive object={fpKatana} />
+    <>
+      {/* World-space Verlet Cloth Physics (tailored coat tails + cyan hem trim, clears deck cleanly!) */}
+      <group ref={clothRef} visible={reality === 'SCIFI' || reality === 'SYNC'}>
+        <ClothSimMesh
+          anchorOffset={[-0.14, 0.96, -0.18]}
+          widthTop={0.20}
+          widthBot={0.30}
+          length={0.56}
+          color="#1e2d40"
+          emissive="#0c4a6e"
+          emissiveIntensity={0.42}
+          roughness={0.52}
+          metalness={0.38}
+          trimColor="#22d3ee"
+          biasX={-0.08}
+          biasZ={-0.22}
+        />
+        <ClothSimMesh
+          anchorOffset={[0.14, 0.96, -0.18]}
+          widthTop={0.20}
+          widthBot={0.30}
+          length={0.56}
+          color="#1e2d40"
+          emissive="#0c4a6e"
+          emissiveIntensity={0.42}
+          roughness={0.52}
+          metalness={0.38}
+          trimColor="#22d3ee"
+          biasX={0.08}
+          biasZ={-0.22}
+        />
+        <ClothSimMesh
+          anchorOffset={[-0.16, 1.44, -0.15]}
+          widthTop={0.08}
+          widthBot={0.10}
+          length={0.42}
+          color="#15324a"
+          emissive="#0891b2"
+          emissiveIntensity={0.35}
+          trimColor="#38e8ff"
+          biasX={-0.14}
+          biasZ={-0.24}
+        />
       </group>
 
-      {/* Real-scale 1.80m rigged humanoid GLB */}
-      <group ref={bodyRef}>
-        <primitive object={norm.wrapper} />
-
-        {/* Prominent glowing Cyber-Katana held ready at right side */}
-        <group position={[0.46, 0.96, 0.34]} rotation={[0.04, 0.14, 0]}>
-          <primitive object={katanaBuilt} />
+      <group ref={rootRef}>
+        {/* First-Person Sculpted Cyber-Katana Viewmodel */}
+        <group ref={fpRef} visible={false}>
+          <primitive object={fpKatana} />
         </group>
 
-        {/* Front tactical rim light so Rayan's armor & cyan accents pop */}
-        <pointLight position={[0.2, 1.35, 1.4]} color="#bae6fd" intensity={2.6} distance={4.8} />
+        {/* Real-scale 1.80m rigged humanoid GLB with acrobatic flip/roll pivot */}
+        <group ref={bodyRef}>
+          <group ref={acroRef} position={[0, 0.9, 0]}>
+            <group position={[0, -0.9, 0]}>
+              <primitive object={norm.wrapper} />
 
-        {/* Cyber-Katana plasma slash crescent arc */}
-        <mesh ref={slashRef} position={[0, 1.05, 0.78]} rotation={[Math.PI / 2, 0, 0]} visible={false}>
-          <torusGeometry args={[1.2, 0.09, 8, 28, Math.PI * 1.15]} />
-          <meshStandardMaterial
-            color="#e0f9ff"
-            emissive="#22d3ee"
-            emissiveIntensity={3.6}
-            transparent
-            opacity={0.92}
-            toneMapped={false}
-          />
-        </mesh>
+              {/* Prominent glowing Cyber-Katana driven by spring-mass follow-through */}
+              <group position={[0.46, 0.96, 0.34]} rotation={[0.04, 0.14, 0]}>
+                <primitive object={katanaBuilt} />
+              </group>
+            </group>
+          </group>
 
-        {/* Plasma Parry holographic shield dome */}
-        <mesh ref={parryRef} position={[0, 1.0, 0.35]} visible={false}>
-          <sphereGeometry args={[1.08, 18, 16]} />
-          <meshBasicMaterial color="#22d3ee" wireframe transparent opacity={0.62} />
-        </mesh>
+          {/* Front tactical fill light so Rayan's armor & cyan accents pop */}
+          <pointLight position={[0.2, 1.35, 1.4]} color="#bae6fd" intensity={3.2} distance={5.2} />
 
-        {/* Overclock time-dilation ring */}
-        <mesh ref={overclockRef} position={[0, 0.08, 0]} rotation={[Math.PI / 2, 0, 0]} visible={false}>
-          <ringGeometry args={[1.15, 1.38, 36]} />
-          <meshBasicMaterial color="#67e8f9" transparent opacity={0.78} side={THREE.DoubleSide} />
-        </mesh>
+          {/* Cyber-Katana plasma slash crescent arc */}
+          <mesh ref={slashRef} position={[0, 1.05, 0.78]} rotation={[Math.PI / 2, 0, 0]} visible={false}>
+            <torusGeometry args={[1.2, 0.09, 8, 28, Math.PI * 1.15]} />
+            <meshStandardMaterial
+              color="#e0f9ff"
+              emissive="#22d3ee"
+              emissiveIntensity={3.6}
+              transparent
+              opacity={0.92}
+              toneMapped={false}
+            />
+          </mesh>
 
-        <pointLight position={[0, 1.35, 0.6]} color="#22d3ee" intensity={2.4} distance={6} />
+          {/* Plasma Parry holographic shield dome */}
+          <mesh ref={parryRef} position={[0, 1.0, 0.35]} visible={false}>
+            <sphereGeometry args={[1.08, 18, 16]} />
+            <meshBasicMaterial color="#22d3ee" wireframe transparent opacity={0.62} />
+          </mesh>
+
+          {/* Overclock time-dilation ring */}
+          <mesh ref={overclockRef} position={[0, 0.08, 0]} rotation={[Math.PI / 2, 0, 0]} visible={false}>
+            <ringGeometry args={[1.15, 1.38, 36]} />
+            <meshBasicMaterial color="#67e8f9" transparent opacity={0.78} side={THREE.DoubleSide} />
+          </mesh>
+
+          <pointLight position={[0, 1.35, 0.6]} color="#22d3ee" intensity={2.4} distance={6} />
+        </group>
       </group>
-    </group>
+    </>
   );
 };

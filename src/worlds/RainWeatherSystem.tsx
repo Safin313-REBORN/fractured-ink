@@ -114,8 +114,8 @@ export const RainWeatherSystem: React.FC<{ platforms: PlatformBox[] }> = ({ plat
     };
   }, [streakGeo, mistGeo]);
 
-  useFrame((_, rawDt) => {
-    const dt = Math.min(0.05, rawDt);
+  useFrame(() => {
+    const dt = Math.min(0.05, physicsState.simDt);
     const store = usePhaseShiftStore.getState();
     const curWeather = store.settings.weather;
     const curReality = store.reality;

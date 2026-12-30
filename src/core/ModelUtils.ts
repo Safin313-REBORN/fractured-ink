@@ -156,8 +156,39 @@ function forEachStdMaterial(root: THREE.Object3D, cb: (mat: THREE.MeshStandardMa
 }
 
 /**
+ * Injects a NaN-safe Fresnel edge rim highlight into a MeshStandardMaterial so character
+ * silhouettes, shoulder pads, coat edges & blades pop razor-sharp against dark dusk shadows.
+ */
+function injectFresnelRim(mat: THREE.MeshStandardMaterial, colorHex: string, strength: number, cacheKey: string) {
+  const c = new THREE.Color(colorHex);
+  mat.customProgramCacheKey = () => cacheKey;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uRimColor = { value: c };
+    shader.uniforms.uRimStrength = { value: strength };
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         uniform vec3 uRimColor;
+         uniform float uRimStrength;`
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+         {
+           vec3 _rimV = normalize(vViewPosition + vec3(0.0001, 0.0, 0.0));
+           vec3 _rimN = normalize(normal + vec3(0.0, 0.0001, 0.0));
+           float _r = clamp(1.0 - max(dot(_rimV, _rimN), 0.0), 0.0, 1.0);
+           float _rim = _r * _r * _r * uRimStrength;
+           totalEmissiveRadiance += uRimColor * _rim;
+         }`
+      );
+  };
+}
+
+/**
  * Rayan // The Architect — Matte-black tactical cyberpunk armor with crisp cyan neon trim,
- * preserving embedded normal/roughness maps from the rigged humanoid GLB.
+ * preserving embedded normal/roughness maps + electric cyan Fresnel rim edge glow (#38e8ff).
  */
 export function applyRayanCyberpunkPBR(root: THREE.Object3D) {
   forEachStdMaterial(root, (mat, label) => {
@@ -165,23 +196,25 @@ export function applyRayanCyberpunkPBR(root: THREE.Object3D) {
     if (low.includes('visor')) {
       mat.color.set('#0e324d');
       mat.emissive.set('#22d3ee');
-      mat.emissiveIntensity = 2.0;
+      mat.emissiveIntensity = 2.2;
       mat.metalness = 0.92;
       mat.roughness = 0.12;
+      injectFresnelRim(mat, '#38e8ff', 1.15, 'rayan-rim-visor');
     } else {
-      // Tactical dark slate carbon-fiber armor so moonlight + rim glints read sharply without cyan wash
-      mat.color.set('#46586e');
+      // Tactical dark slate carbon-fiber armor so moonlight + Fresnel cyan rim cut sharply out of night!
+      mat.color.set('#4c6078');
       mat.emissive.set('#0891b2');
-      mat.emissiveIntensity = 0.08;
-      mat.metalness = 0.58;
-      mat.roughness = 0.38;
+      mat.emissiveIntensity = 0.12;
+      mat.metalness = 0.56;
+      mat.roughness = 0.36;
+      injectFresnelRim(mat, '#38e8ff', 0.72, 'rayan-rim-armor');
     }
     mat.needsUpdate = true;
   });
 }
 
 /**
- * Maya // The Memory-AI — Organic moss-green woven tunic with warm amber-ochre & emerald highlights.
+ * Maya // The Memory-AI — Organic moss-green woven tunic with warm amber-ochre & emerald-gold Fresnel rim.
  */
 export function applyMayaFantasyPBR(root: THREE.Object3D) {
   forEachStdMaterial(root, (mat, label) => {
@@ -193,13 +226,15 @@ export function applyMayaFantasyPBR(root: THREE.Object3D) {
       mat.emissiveIntensity = 0.26;
       mat.metalness = 0.2;
       mat.roughness = 0.68;
+      injectFresnelRim(mat, '#ffd166', 0.72, 'maya-rim-joint');
     } else {
-      // Lush moss-green traveler tunic
+      // Lush moss-green traveler tunic with warm gold dusk rim
       mat.color.set('#247a5c');
       mat.emissive.set('#10b981');
       mat.emissiveIntensity = 0.22;
       mat.metalness = 0.12;
       mat.roughness = 0.65;
+      injectFresnelRim(mat, '#ffd166', 0.82, 'maya-rim-tunic');
     }
     mat.needsUpdate = true;
   });

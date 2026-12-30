@@ -123,8 +123,8 @@ export const FallingLeavesSystem: React.FC<{
     };
   }, [leafGeo, emberGeo]);
 
-  useFrame((_, rawDt) => {
-    const dt = Math.min(0.05, rawDt);
+  useFrame(() => {
+    const dt = Math.min(0.05, physicsState.simDt);
     const s = physicsState;
     const t = s.time;
     const px = s.pos.x;

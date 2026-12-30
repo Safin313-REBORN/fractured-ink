@@ -17,6 +17,7 @@ class InputControllerClass {
   private lastClientY = 0;
   private orbitDeltaX = 0;
   private orbitDeltaY = 0;
+  private wheelDelta = 0;
   private lookMoved = false;
 
   public init(): void {
@@ -27,6 +28,7 @@ class InputControllerClass {
     window.addEventListener('mousedown', this.handleMouseDown);
     window.addEventListener('mousemove', this.handleMouseMove);
     window.addEventListener('mouseup', this.handleMouseUp);
+    window.addEventListener('wheel', this.handleWheel, { passive: true });
     window.addEventListener('contextmenu', this.handleContextMenu);
     document.addEventListener('pointerlockchange', this.handlePointerLockChange);
   }
@@ -39,9 +41,15 @@ class InputControllerClass {
     window.removeEventListener('mousedown', this.handleMouseDown);
     window.removeEventListener('mousemove', this.handleMouseMove);
     window.removeEventListener('mouseup', this.handleMouseUp);
+    window.removeEventListener('wheel', this.handleWheel);
     window.removeEventListener('contextmenu', this.handleContextMenu);
     document.removeEventListener('pointerlockchange', this.handlePointerLockChange);
   }
+
+  private handleWheel = (e: WheelEvent): void => {
+    if (!this.canInteract3D()) return;
+    this.wheelDelta += e.deltaY;
+  };
 
   public isPointerLocked(): boolean {
     return this.pointerLocked;
@@ -91,11 +99,16 @@ class InputControllerClass {
     }
 
     if (isFresh) {
-      if (code === 'Escape' || code === 'KeyP') {
+      if (code === 'KeyP') {
+        store.toggleTimeStopOrbit();
+        return;
+      }
+      if (code === 'Escape') {
         if (document.pointerLockElement) {
           document.exitPointerLock?.();
         }
-        if (store.settingsOpen) store.toggleSettings();
+        if (store.timeStopOrbit) store.setTimeStopOrbit(false);
+        else if (store.settingsOpen) store.toggleSettings();
         else if (store.codexOpen) store.toggleCodex();
         else if (store.helpOpen) store.toggleHelp();
         else store.togglePause();
@@ -110,7 +123,11 @@ class InputControllerClass {
         return;
       }
       if (code === 'KeyF') {
-        store.activateSyncMode([physicsState.pos.x, physicsState.pos.y + 1, physicsState.pos.z]);
+        if (store.allowSync && store.syncCharge >= 100 && !store.syncActive && !store.timeStopOrbit) {
+          store.activateSyncMode([physicsState.pos.x, physicsState.pos.y + 1, physicsState.pos.z]);
+        } else {
+          store.toggleTimeStopOrbit();
+        }
         return;
       }
       if (code === 'KeyB') {
@@ -249,8 +266,10 @@ class InputControllerClass {
     const lookNudge = this.consume('KeyV');
     const dx = this.orbitDeltaX + keyOrbit + (lookNudge ? 60 : 0);
     const dy = this.orbitDeltaY;
+    const wd = this.wheelDelta;
     this.orbitDeltaX = 0;
     this.orbitDeltaY = 0;
+    this.wheelDelta = 0;
 
     const cameraLooked = this.lookMoved || lookNudge || Math.abs(keyOrbit) > 0;
     this.lookMoved = false;
@@ -262,6 +281,7 @@ class InputControllerClass {
       moveZ: backward - forward,
       orbitDeltaX: dx,
       orbitDeltaY: dy,
+      wheelDelta: wd,
       pointerLocked: this.pointerLocked,
       jumpPressed: this.consume('Space'),
       jumpHeld: this.held.has('Space'),

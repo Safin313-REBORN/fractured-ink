@@ -23,6 +23,8 @@ export const DualHUD: React.FC = () => {
   const cameraMode = usePhaseShiftStore((s) => s.cameraMode);
   const pointerLocked = usePhaseShiftStore((s) => s.pointerLocked);
   const cycleCameraMode = usePhaseShiftStore((s) => s.cycleCameraMode);
+  const timeStopOrbit = usePhaseShiftStore((s) => s.timeStopOrbit);
+  const toggleTimeStopOrbit = usePhaseShiftStore((s) => s.toggleTimeStopOrbit);
   const chapter = usePhaseShiftStore((s) => s.chapter);
   const shiftCount = usePhaseShiftStore((s) => s.shiftCount);
   const shiftPulse = usePhaseShiftStore((s) => s.shiftPulse);
@@ -296,6 +298,23 @@ export const DualHUD: React.FC = () => {
               CAM: {cameraMode === 'firstperson' ? '1ST-P' : '360° TPS'} [B]
             </button>
             <span style={{ color: '#475569' }}>|</span>
+            <button
+              onClick={toggleTimeStopOrbit}
+              title="Time-Stop 360° Orbit Camera (P)"
+              style={{
+                cursor: 'pointer',
+                background: timeStopOrbit ? 'rgba(245,185,66,0.28)' : 'rgba(15,23,42,0.8)',
+                border: `1px solid ${timeStopOrbit ? '#fbbf24' : 'rgba(245,185,66,0.38)'}`,
+                color: timeStopOrbit ? '#fef3c7' : '#fde68a',
+                borderRadius: '4px',
+                padding: '1px 6px',
+                fontSize: '0.54rem',
+                fontWeight: 700,
+              }}
+            >
+              {timeStopOrbit ? 'FROZEN [P]' : 'ORBIT [P]'}
+            </button>
+            <span style={{ color: '#475569' }}>|</span>
             <button onClick={toggleCodex} title="Lore Codex (C)" style={{ background: 'none', border: 'none', color: '#fde68a', cursor: 'pointer', display: 'flex' }}><BookOpen size={13} /></button>
             <button onClick={toggleHelp} title="Controls" style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex' }}><HelpCircle size={13} /></button>
             <button onClick={toggleSettings} title="Settings" style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex' }}><Settings size={13} /></button>
@@ -409,6 +428,7 @@ export const DualHUD: React.FC = () => {
               <div><strong style={{ color: '#34d399' }}>K / R-Click</strong> Parry / Wolf Dash</div>
               <div><strong style={{ color: '#34d399' }}>E</strong> Grapple / Vine / Ink Bloom</div>
               <div><strong style={{ color: '#22d3ee' }}>R / G / B</strong> Clock·Shield / Grav / Cam</div>
+              <div><strong style={{ color: '#fbbf24' }}>P / Scroll</strong> Time-Stop 360° Orbit / Zoom</div>
             </div>
           </div>
         </div>
@@ -457,8 +477,21 @@ export const DualHUD: React.FC = () => {
         </div>
       )}
 
+      {/* Subtle Time-Stop / Bullet-Time Radial Edge Frame */}
+      {timeStopOrbit && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 13,
+            pointerEvents: 'none',
+            boxShadow: 'inset 0 0 96px rgba(34,211,238,0.28), inset 0 0 180px rgba(4,8,16,0.52)',
+          }}
+        />
+      )}
+
       {/* Subtle 360° Camera Hint Pill */}
-      {!pointerLocked && !paused && !failed && !chapterCleared && !helpOpen && (
+      {(timeStopOrbit || (!pointerLocked && !paused && !failed && !chapterCleared && !helpOpen)) && (
         <div
           style={{
             position: 'fixed',
@@ -476,16 +509,18 @@ export const DualHUD: React.FC = () => {
             style={{
               padding: '5px 14px',
               borderRadius: '999px',
-              background: 'rgba(6,12,22,0.72)',
-              border: '1px solid rgba(34,211,238,0.28)',
-              color: '#cbd5e1',
+              background: timeStopOrbit ? 'rgba(12,24,38,0.88)' : 'rgba(6,12,22,0.72)',
+              border: `1px solid ${timeStopOrbit ? 'rgba(245,185,66,0.65)' : 'rgba(34,211,238,0.28)'}`,
+              color: timeStopOrbit ? '#fef3c7' : '#cbd5e1',
               fontSize: '0.58rem',
               letterSpacing: '0.08em',
             }}
           >
-            {cameraMode === 'firstperson'
-              ? <>Click to Lock 1ST-P Look · <strong style={{ color: '#67e8f9' }}>WASD</strong> Move · <strong style={{ color: '#fde68a' }}>B</strong> 360° TPS · <strong style={{ color: '#34d399' }}>TAB</strong> Shift</>
-              : <>Click Canvas to Lock 360° Camera · Drag Mouse to Orbit · <strong style={{ color: '#67e8f9' }}>WASD</strong> Move · <strong style={{ color: '#fde68a' }}>SHIFT</strong> Run · <strong style={{ color: '#34d399' }}>TAB</strong> Shift</>}
+            {timeStopOrbit
+              ? <>TIME-STOP ORBIT ACTIVE · Drag / <strong style={{ color: '#67e8f9' }}>A·D</strong> Orbit 360° · <strong style={{ color: '#fde68a' }}>Scroll / W·S</strong> Zoom · <strong style={{ color: '#34d399' }}>P</strong> Resume</>
+              : cameraMode === 'firstperson'
+                ? <>Click to Lock 1ST-P Look · <strong style={{ color: '#67e8f9' }}>WASD</strong> Move · <strong style={{ color: '#fde68a' }}>B</strong> 360° TPS · <strong style={{ color: '#34d399' }}>TAB</strong> Shift</>
+                : <>Click Canvas to Lock 360° Camera · Drag Mouse to Orbit · <strong style={{ color: '#67e8f9' }}>WASD</strong> Move · <strong style={{ color: '#fde68a' }}>P</strong> Time-Stop · <strong style={{ color: '#34d399' }}>TAB</strong> Shift</>}
           </div>
         </div>
       )}

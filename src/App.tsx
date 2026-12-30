@@ -3,6 +3,7 @@ import { SoftShadows, useProgress } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BossController } from './characters/BossController';
+import { CharacterRimLight } from './characters/CharacterRimLight';
 import { MayaController } from './characters/MayaController';
 import { RayanController } from './characters/RayanController';
 import { InputController } from './core/InputController';
@@ -19,6 +20,7 @@ import { TitleScreen } from './ui/TitleScreen';
 import { TutorialHUD } from './ui/TutorialHUD';
 import { CinematicLightingRig } from './worlds/CinematicLightingRig';
 import { CinematicPostFX } from './worlds/CinematicPostFX';
+import { CombatVFXSystem } from './worlds/CombatVFXSystem';
 import { DualLayerSync } from './worlds/DualLayerSync';
 import { DuskLanterns } from './worlds/DuskLanterns';
 import { DuskSkySystem } from './worlds/DuskSkySystem';
@@ -48,6 +50,7 @@ const SceneContent: React.FC = () => {
       {shadows && highQuality && <SoftShadows size={18} samples={16} focus={0.6} />}
       <DuskSkySystem />
       <CinematicLightingRig />
+      <CharacterRimLight />
       <DualLayerSync platforms={platforms} />
       <SciFiWorld key={`scifi-${runId}`} platforms={platforms} />
       <FantasyWorld key={`fan-${runId}`} platforms={platforms} />
@@ -56,6 +59,7 @@ const SceneContent: React.FC = () => {
       <FallingLeavesSystem key={`leaves-${runId}`} sampleValleyHeight={sampleValleyHeight} />
       <WetPuddleReflectors key={`wet-${runId}`} platforms={platforms} />
       <RainWeatherSystem key={`rain-${runId}`} platforms={platforms} />
+      <CombatVFXSystem key={`vfx-${runId}`} />
       <RayanController />
       <MayaController />
       <BossController key={`boss-${runId}`} />
